@@ -1,0 +1,26 @@
+{
+  "name": "chatograph-promo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Vertical promo video for Chatograph, built with Remotion from the product's own pages and story cards",
+  "scripts": {
+    "assets": "node scripts/capture.mjs",
+    "studio": "remotion studio src/index.ts",
+    "still": "remotion still src/index.ts Promo",
+    "render": "npm run render:picture && npm run render:sound && npm run master",
+    "render:picture": "remotion render src/index.ts Promo out/picture.mp4 --muted --codec=h264 --crf=17 --color-space=bt709",
+    "render:sound": "remotion render src/index.ts Promo out/mix.wav && remotion render src/index.ts Promo out/voice.wav --props=props-voice-only.json",
+    "master": "node scripts/master.mjs out/picture.mp4 out/mix.wav video/chatograph-promo.mp4 && node scripts/master.mjs out/picture.mp4 out/voice.wav video/chatograph-promo-voice-only.mp4",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.484",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "remotion": "4.0.484"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.17",
+    "typescript": "6.0.3"
+  }
+}

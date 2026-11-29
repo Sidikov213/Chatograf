@@ -73,7 +73,7 @@ CHATOGRAPH_SITE=example.com CHATOGRAPH_REPO=https://github.com/you/chatograph np
 
 В `dist/` также лежат `og.png` и `og-en.png` (1200×630) для превью ссылки; пересоздать их можно командой `node tools/media.mjs`.
 
-Для GitHub Pages есть готовый сценарий `.github/workflows/pages.yml`. Один раз включите Pages в настройках репозитория (Settings → Pages → Source: GitHub Actions), и сайт будет пересобираться при каждом пуше в `main`. Адрес на карточках возьмётся из адреса Pages; свой домен задаётся переменной репозитория `CHATOGRAPH_SITE`. План запуска и тексты постов — в [docs/LAUNCH.md](docs/LAUNCH.md).
+Для GitHub Pages есть готовый сценарий `.github/workflows/pages.yml`. Один раз включите Pages в настройках репозитория (Settings → Pages → Source: GitHub Actions), и сайт будет пересобираться при каждом пуше в `main`. Адрес на карточках возьмётся из адреса Pages; свой домен задаётся переменной репозитория `CHATOGRAPH_SITE`. План запуска и тексты постов — в [docs/LAUNCH.md](docs/LAUNCH.md). Вертикальный ролик с озвучкой для соцсетей и его исходники — в [promo/](promo/).
 
 ## Как считаются цифры
 

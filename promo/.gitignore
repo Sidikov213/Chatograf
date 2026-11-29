@@ -1,0 +1,6 @@
+node_modules/
+out/
+# Made by scripts/audio.mjs from audio-src/ and from a music file you supply. The music is
+# used under the Mixkit licence, which does not cover passing the track on, so it stays
+# out of the repository either way.
+public/audio/

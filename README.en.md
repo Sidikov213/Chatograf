@@ -73,7 +73,7 @@ CHATOGRAPH_SITE=example.com CHATOGRAPH_REPO=https://github.com/you/chatograph np
 
 `dist/` also holds `og.png` and `og-en.png` (1200×630) for link previews; regenerate them with `node tools/media.mjs`.
 
-A GitHub Pages workflow is included at `.github/workflows/pages.yml`. Enable Pages once in the repository settings (Settings → Pages → Source: GitHub Actions) and the site is rebuilt on every push to `main`. The address on the cards comes from the Pages URL; set the repository variable `CHATOGRAPH_SITE` for a custom domain. The launch plan and post drafts (in Russian) are in [docs/LAUNCH.md](docs/LAUNCH.md).
+A GitHub Pages workflow is included at `.github/workflows/pages.yml`. Enable Pages once in the repository settings (Settings → Pages → Source: GitHub Actions) and the site is rebuilt on every push to `main`. The address on the cards comes from the Pages URL; set the repository variable `CHATOGRAPH_SITE` for a custom domain. The launch plan and post drafts (in Russian) are in [docs/LAUNCH.md](docs/LAUNCH.md). A vertical promo video with a Russian voice-over, and the project it is rendered from, are in [promo/](promo/).
 
 ## How the numbers are counted
 
