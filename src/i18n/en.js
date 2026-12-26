@@ -153,6 +153,8 @@ export default {
     periodLabel: 'Period',
     periodAll: 'All time',
     periodYear: '{y}',
+    periodOther: 'Other period',
+    saveGift: 'Save for a friend',
     anonymize: 'Hide names',
     exportCsv: 'Download table (CSV)',
     exportJson: 'Download numbers (JSON)',
@@ -299,7 +301,7 @@ export default {
 
   story: {
     tagYear: '{y} in review',
-    tagAll: 'Chat in review',
+    tagAll: 'All time · {years}',
     intro: { kickerYear: 'Year in review', kickerAll: 'The whole story', sub: 'Your chat, in numbers' },
     messages: { kicker: 'In this time you sent', perDay: '≈ {n} a day', words: 'That is {words}', aloud: 'Read aloud: {dur} without a pause' },
     who: { kicker: 'Who wrote how much', lead: 'Lead voice: {name}', duel: 'The balance', others: 'Everyone else' },

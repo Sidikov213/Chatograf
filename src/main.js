@@ -6,10 +6,11 @@ import { analyze, defaultRange, yearCounts } from './core/analyze.js';
 import { demoChat } from './core/demo.js';
 import { searchWord } from './core/search.js';
 import { peopleCsv, statsJson } from './core/export.js';
-import { localEpoch } from './core/time.js';
+import { yearRange } from './core/time.js';
 import { buildSlides } from './story/slides.js';
 import { clearTextCache } from './story/draw.js';
 import { openPlayer } from './story/player.js';
+import { giftDialog } from './ui/gift-dialog.js';
 import { h, nextFrame } from './ui/dom.js';
 import { renderLanding, topBar, dropReader } from './ui/landing.js';
 import { renderDashboard } from './ui/dashboard.js';
@@ -36,6 +37,8 @@ const state = {
 
 let view = null; // {node, dispose, setDemo?}
 let player = null;
+let gift = null;
+let host = null;
 let playerKind = '';
 
 // ---- names -------------------------------------------------------------------
@@ -72,6 +75,7 @@ function app() {
     demo: state.demo,
     loadFiles,
     openDemo,
+    openSample: () => openChat(demoChat(state.lang), true, true),
     openDemoStory: () => setHash('demo'),
     // dashboard
     chat,
@@ -80,11 +84,13 @@ function app() {
     years: state.years,
     anon: state.anon,
     isDemo: state.isDemo,
+    host,
     title: chat ? titleOf(chat, state.anon) : '',
     nameOf: chat && stats ? namer(chat, stats, state.anon) : null,
     setRange,
     setAnon,
     openStory: () => setHash('story'),
+    openGift: () => setHash('gift'),
     reset,
     search: (q) => searchWord(chat, q, state.range),
     exportCsv: () => saveBlob('chatograph.csv', new Blob([peopleCsv(stats, namer(chat, stats, state.anon))], { type: 'text/csv' })),
@@ -121,6 +127,7 @@ function render() {
     view.kind = 'landing';
   }
   root.replaceChildren(view.node);
+  host?.backVisible(state.screen === 'dashboard' || state.screen === 'picker' || !!player || !!gift);
   window.scrollTo(0, scroll);
 }
 
@@ -176,7 +183,7 @@ async function loadFiles(files) {
   await openChat(result.chats[0], false);
 }
 
-async function openChat(chat, isDemo) {
+async function openChat(chat, isDemo, sample = false) {
   if (!isDemo && chat.messages.length > 40000) await loading(state.L.t('loading.counting'));
   state.chat = chat;
   state.isDemo = isDemo;
@@ -185,7 +192,11 @@ async function openChat(chat, isDemo) {
   state.range = defaultRange(chat);
   state.stats = analyze(chat, state.range);
   state.screen = 'dashboard';
-  if (currentHash() === 'chat') render();
+  if (sample) {
+    history.pushState(null, '', '#chat');
+    render();
+    setHash('gift');
+  } else if (currentHash() === 'chat') render();
   else setHash('chat');
   window.scrollTo(0, 0);
 }
@@ -195,7 +206,7 @@ function openDemo() {
 }
 
 async function setRange(year) {
-  state.range = year === null ? { year: null, from: -Infinity, to: Infinity } : { year, from: localEpoch(year, 1, 1), to: localEpoch(year + 1, 1, 1) - 1 };
+  state.range = year === null ? { year: null, from: -Infinity, to: Infinity } : { year, ...yearRange(year) };
   if (state.chat.messages.length > 40000) await loading(state.L.t('loading.counting'));
   state.stats = analyze(state.chat, state.range);
   state.screen = 'dashboard';
@@ -208,6 +219,7 @@ function setAnon(value) {
 }
 
 function reset() {
+  closeGift();
   state.chat = null;
   state.stats = null;
   state.chats = [];
@@ -220,7 +232,7 @@ function reset() {
   window.scrollTo(0, 0);
 }
 
-// ---- routing: #chat is the dashboard, #story and #demo open the player --------
+// ---- routing: #chat dashboard, #story and #demo player, #gift preview --------
 
 const currentHash = () => window.location.hash.replace(/^#/, '');
 
@@ -246,9 +258,26 @@ function closePlayer() {
   p.close();
 }
 
+function closeGift() {
+  if (!gift) return;
+  gift.destroy();
+  gift = null;
+}
+
 function route() {
   const hash = currentHash();
   const hasChat = Boolean(state.chat && state.stats);
+  if (hash !== 'gift') closeGift();
+  if (hash === 'gift' && hasChat && state.stats.totals.messages) {
+    closePlayer();
+    gift ??= giftDialog({
+      L: state.L, stats: state.stats, year: state.range.year,
+      chat: state.chat, hideNames: state.anon,
+      inTelegram: !!host, site, onClose: () => leavePlayer('chat'),
+    });
+    host?.backVisible(true);
+    return;
+  }
 
   if (hash === 'story' && hasChat && state.stats.totals.messages) {
     if (state.screen !== 'dashboard') {
@@ -276,7 +305,9 @@ function route() {
     return;
   }
 
+  if (hash === 'demo' && !state.demo) return;
   if (hash === 'demo' && state.demo) {
+    host?.backVisible(true);
     if (state.screen !== 'landing' && !hasChat) {
       state.screen = 'landing';
       render();
@@ -318,7 +349,8 @@ function route() {
 
 // ---- boot --------------------------------------------------------------------
 
-function boot() {
+export function boot(telegram = null) {
+  host = telegram;
   const saved = store.get('chatograph.lang');
   state.lang = saved === 'ru' || saved === 'en' ? saved : detectLang(navigator.languages || [navigator.language]);
   state.L = makeI18n(state.lang);
@@ -326,6 +358,12 @@ function boot() {
   if (STANDALONE) document.title = state.L.dict.pageTitle;
   render();
   window.addEventListener('hashchange', route);
+  host?.onBack(() => {
+    if (gift) leavePlayer('chat');
+    else if (player) player.close();
+    else if (state.screen === 'dashboard' || state.screen === 'picker') reset();
+  });
+  host?.ready();
 
   // The start page has its own drop zone; everywhere else a dropped file must not
   // make the browser navigate to it, and opens as the next chat instead.
@@ -334,7 +372,7 @@ function boot() {
   window.addEventListener('drop', (e) => {
     if (!hasFiles(e)) return;
     e.preventDefault();
-    if (state.screen === 'landing' || state.screen === 'loading' || player) return;
+    if (state.screen === 'landing' || state.screen === 'loading' || player || gift) return;
     dropReader(e.dataTransfer)().then((files) => files.length && loadFiles(files));
   });
 
@@ -349,5 +387,3 @@ function boot() {
   });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(clearTextCache).catch(() => {});
 }
-
-boot();

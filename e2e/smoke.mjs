@@ -61,7 +61,7 @@ await writeFile(files.full, JSON.stringify({ about: 'x', chats: { list: [toTeleg
 await writeFile(files.junk, 'shopping list\nmilk\neggs\n');
 
 // ---- helpers -----------------------------------------------------------------
-const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+const browser = await chromium.launch({ executablePath: process.env.CHATOGRAPH_CHROME || undefined, args: ['--autoplay-policy=no-user-gesture-required'] });
 const server = await serve(dist, 0);
 const http = `http://127.0.0.1:${server.address().port}/`;
 const fileUrl = pathToFileURL(path.join(dist, 'index.html')).href;

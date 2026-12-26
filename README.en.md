@@ -8,6 +8,10 @@
 
 ## What it does
 
+- **Recap for a friend.** Open a sample on the home page or use the dashboard to preview and save a six-page HTML keepsake or a 1080 × 1920 PNG. The HTML file opens offline without JavaScript.
+- **Year selection.** Even one message counts. The suggested period is the previous year in January and February and the current year otherwise. If unavailable, the newest year in the export is used. Select another period to see individual years or the whole chat.
+- **Telegram Mini App.** `dist/telegram/index.html` includes the Telegram bridge, native Back button, theme and safe area handling. See [bot setup](docs/TELEGRAM.md).
+
 - **A 12-card story** at 1080×1920: how many messages, who writes most, month by month, peak hour, streaks and silence, reply speed, words and emoji of the year, media, awards, summary. Save any card as a PNG, or all of them as a ZIP or a video (MP4 where the browser can, WebM otherwise).
 - **A dashboard**: activity calendar, messages by month and person, weekday × hour, reply time, who starts conversations and who has the last word, top and signature words, emoji and reactions, media, links, records, and a per-person table you can download as CSV or JSON.
 - **25 awards**: Night Owl, Early Bird, Lightning, Voice of the Chat, Novelist and more. An award is given only for a clear lead over everyone else.
@@ -18,6 +22,10 @@
 ![Dashboard](docs/img/dashboard-en.png)
 
 ## Privacy
+
+The gift omits names and the title by default. You can explicitly include them when dashboard anonymity is off. Only selected aggregate statistics are included. No raw messages, quotes, frequent words, URLs from the conversation or user identifiers are embedded. Review the preview before sharing. Other exports have different contents.
+
+In Telegram, select the export in the Mini App. Never send it to the bot. If a WebView blocks downloads, use the PNG option or open the site in a regular browser and select the file again.
 
 There is no server. The page is a single HTML file (about 400 KB including fonts) that reads your file through the File API and keeps everything in the tab's memory.
 
@@ -48,16 +56,17 @@ To build it yourself (Node 20+):
 
 ```bash
 npm install
-npm run build        # dist/index.html and dist/artifact.html
-npm test             # 60+ unit tests
+npm run build        # web, Telegram Mini App and Artifact
+npm test             # unit tests, including simulated Bot API
 npm run serve        # http://localhost:4173
 ```
 
 End-to-end test in a browser (needs Playwright with Chromium):
 
 ```bash
-npm i -D playwright && npx playwright install chromium
-npm run e2e          # 27 checks; add --video to record the story as well
+npx playwright install chromium
+npm run e2e          # add -- --video to record the story as well
+npm run e2e:recap    # privacy, year selection, gift and Telegram host simulation
 ```
 
 ## Deploying
@@ -99,9 +108,11 @@ tools/        export-file generator for tests, pictures, local server
 build.mjs     single-file build: esbuild, fonts as base64, CSP with the script hash
 ```
 
-There are no runtime dependencies. The build needs `esbuild` and two fonts from `@fontsource-variable`.
+The build inlines fonts from `@fontsource-variable` and bundles the app with `esbuild`. Only the Mini App includes `@tma.js/bridge`. All runtime resources are embedded. Playwright tests can use an existing Chrome installation via `CHATOGRAPH_CHROME`.
 
 ## What has not been verified
+
+- Telegram host events were simulated in Chrome. Launching from a live bot profile, picking files, saving and sharing from physical devices need a separate check.
 
 The project was built and tested in headless Chromium. Not checked on real devices:
 
@@ -119,7 +130,6 @@ Known limitations:
 ## Next
 
 - Install as an app and accept a file from the Android share sheet, so WhatsApp's "Export chat" opens the recap directly.
-- A Telegram Mini App on top of the same page.
 - Discord and VK exports.
 - More interface languages: the dictionaries are in `src/i18n/`.
 

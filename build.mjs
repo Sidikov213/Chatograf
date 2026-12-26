@@ -1,6 +1,7 @@
 // Builds the whole app into single self-contained HTML files:
 //   dist/index.html     the standalone page (open from disk, or host anywhere)
 //   dist/artifact.html  the same app as a fragment for a claude.ai Artifact
+//   dist/telegram/index.html  Mini App with the native Telegram bridge inlined
 //
 //   CHATOGRAPH_SITE=chatograph.app  address printed on the share cards
 //   CHATOGRAPH_REPO=https://github.com/you/chatograph  "Source code" link
@@ -66,13 +67,22 @@ export const ICON =
 async function main() {
   const site = (process.env.CHATOGRAPH_SITE || '').replace(/^https?:\/\//, '').replace(/\/$/, '');
   const repo = process.env.CHATOGRAPH_REPO || '';
-  const css = (await transform((await fontsCss()) + (await readFile(r('src', 'styles.css'), 'utf8')), { loader: 'css', minify: true })).code;
+  const styles = await Promise.all(['styles.css', 'year.css', 'gift.css'].map(name => readFile(r('src', name), 'utf8')));
+  const css = (await transform((await fontsCss()) + styles.join('\n'), { loader: 'css', minify: true })).code;
+  const fontLicenses = await Promise.all(FONTS.map(f => readFile(r('licenses', f.family + '-OFL.txt'), 'utf8')));
   const define = (standalone) => ({
     __STANDALONE__: String(standalone),
     __SITE__: JSON.stringify(site),
     __REPO__: JSON.stringify(repo),
+    __FONT_LICENSES__: JSON.stringify(fontLicenses.join('\n').replace(/\r\n/g, '\n')),
   });
-  const [jsStandalone, jsArtifact] = await Promise.all([bundleJs(r('src', 'main.js'), define(true)), bundleJs(r('src', 'main.js'), define(false))]);
+  const [jsStandalone, jsArtifact, jsTelegram] = await Promise.all([
+    bundleJs(r('src', 'start.js'), define(true)),
+    bundleJs(r('src', 'start.js'), define(false)),
+    bundleJs(r('src', 'telegram.js'), define(true)),
+  ]);
+  const tgStyle = (await transform(await readFile(r('src', 'telegram.css'), 'utf8'), {loader:'css', minify:true})).code;
+  const notices = await Promise.all(['@tma.js/bridge/LICENSE', 'error-kid/LICENSE', 'valibot/LICENSE.md'].map(name => readFile(r('node_modules', name), 'utf8')));
 
   const title = 'Chatograph';
   const descRu = 'Итоги года вашего чата: Telegram, WhatsApp, Instagram. Всё считается в браузере — переписка не покидает устройство.';
@@ -80,39 +90,45 @@ async function main() {
   const shell = '<div id="app"></div>';
 
   // The hash pins the one script the page may run; nothing may connect anywhere.
-  const hash = createHash('sha256').update(jsStandalone).digest('base64');
-  const csp = [
-    "default-src 'none'",
-    `script-src 'sha256-${hash}'`,
-    "style-src 'unsafe-inline'",
-    'img-src data: blob:',
-    'font-src data:',
-    'media-src blob:',
-    "connect-src 'none'",
-    "form-action 'none'",
-    "base-uri 'none'",
-  ].join('; ');
+  const page = (script, extraStyle = '') => {
+    const hash = createHash('sha256').update(script).digest('base64');
+    const csp = [
+      "default-src 'none'",
+      `script-src 'sha256-${hash}'`,
+      "style-src 'unsafe-inline'",
+      'img-src data: blob:',
+      'font-src data:',
+      'media-src blob:',
+      "connect-src 'none'",
+      "form-action 'none'",
+      "base-uri 'none'",
+    ].join('; ');
 
-  const standalone =
-    `<!doctype html>\n<html lang="ru">\n<head>\n<meta charset="utf-8">\n` +
-    `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n` +
-    `<meta http-equiv="Content-Security-Policy" content="${csp}">\n` +
-    `<title>${title} — итоги года вашего чата</title>\n` +
-    `<meta name="description" content="${descRu} ${descEn}">\n` +
-    `<meta property="og:title" content="${title} — итоги года вашего чата">\n` +
-    `<meta property="og:description" content="${descRu}">\n` +
-    `<meta property="og:type" content="website">\n` +
-    (site ? `<meta property="og:image" content="https://${site.replace(/\/$/, '')}/og.png">\n<meta name="twitter:card" content="summary_large_image">\n` : '') +
-    `<meta name="theme-color" content="#2B2BE8">\n` +
-    `<link rel="icon" href="${ICON}">\n` +
-    `<style>${css}</style>\n</head>\n<body>\n${shell}\n<script>${jsStandalone}</script>\n</body>\n</html>\n`;
+    return (
+      `<!doctype html>\n<html lang="ru">\n<head>\n<meta charset="utf-8">\n` +
+      `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n` +
+      `<meta http-equiv="Content-Security-Policy" content="${csp}">\n` +
+      `<title>${title} — итоги года вашего чата</title>\n` +
+      `<meta name="description" content="${descRu} ${descEn}">\n` +
+      `<meta property="og:title" content="${title} — итоги года вашего чата">\n` +
+      `<meta property="og:description" content="${descRu}">\n` +
+      `<meta property="og:type" content="website">\n` +
+      (site ? `<meta property="og:image" content="https://${site.replace(/\/$/, '')}/og.png">\n<meta name="twitter:card" content="summary_large_image">\n` : '') +
+      `<meta name="theme-color" content="#2B2BE8">\n` +
+      `<link rel="icon" href="${ICON}">\n` +
+      `<style data-chatograph>${css}${extraStyle}</style>\n</head>\n<body>\n${shell}\n<script>${script}</script>\n</body>\n</html>\n`
+    );
+  };
+  const standalone = page(jsStandalone);
+  const telegram = page(jsTelegram, tgStyle) + '<!--\n' + notices.join('\n').replaceAll('--', '—') + '\n-->\n';
 
   // An Artifact is wrapped in its own document skeleton, so no <html>/<head>/<body> here.
   const artifact =
     `<title>${title}</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n` +
-    `<style>${css}</style>\n${shell}\n<script>${jsArtifact}</script>\n`;
+    `<style data-chatograph>${css}</style>\n${shell}\n<script>${jsArtifact}</script>\n`;
 
-  await mkdir(r('dist'), { recursive: true });
+  await mkdir(r('dist', 'telegram'), { recursive: true });
+  await writeFile(r('dist', 'telegram', 'index.html'), telegram);
   await writeFile(r('dist', 'index.html'), standalone);
   await writeFile(r('dist', 'artifact.html'), artifact);
   const kb = (s) => (Buffer.byteLength(s) / 1024).toFixed(0) + ' KB';

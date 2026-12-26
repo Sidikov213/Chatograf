@@ -121,7 +121,7 @@ const REACTIONS = ['❤', '😂', '🔥', '👍', '😭', '🤝'];
  */
 export function demoChat(lang = 'ru', opts = {}) {
   const L = TEXT[lang] || TEXT.en;
-  const { seed = 2026, year = 2026, untilMonth = 11, untilDay = 28 } = opts;
+  const { seed = 2026, year = 2026, untilMonth = 12, untilDay = 26 } = opts;
   const rnd = rng(seed);
   const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
   const weighted = (weights) => {

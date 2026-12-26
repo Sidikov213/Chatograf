@@ -4,9 +4,53 @@ import { h, fill, icon, ICONS, logoSvg } from './dom.js';
 import { rankBars, calendar, monthColumns, hourColumns, heatGrid, miniColumns, tipHide } from './charts.js';
 import { awardText } from './award-text.js';
 import { selectAwards } from '../core/awards.js';
+import { recapYear } from '../core/analyze.js';
 import { dayStart, monthKeyParts } from '../core/time.js';
 
 const MEDIA_KINDS = ['photo', 'video', 'voice', 'round', 'sticker', 'gif', 'file', 'media'];
+const GIFT = [
+  'M3 9h18v4H3z M5 13v8h14v-8 M12 9v12',
+  'M12 9C10 2 7 2 5.7 4.2S6 9 12 9Zm0 0c2-7 5-7 6.3-4.8S18 9 12 9Z',
+];
+
+function recapControls(app) {
+  const { L, stats: S, years, range } = app;
+  const T = L.t;
+  const suggested = recapYear(years);
+  const active = range.year === suggested;
+  const period = h(
+    'select',
+    { id: 'period', 'aria-label': T('dash.periodLabel') },
+    h('option', { value: 'all', selected: range.year === null }, T('dash.periodAll')),
+    years.slice().reverse().map(({ y }) =>
+      h('option', { value: String(y), selected: range.year === y }, T('dash.periodYear', { y }))
+    )
+  );
+  period.addEventListener('change', () => app.setRange(period.value === 'all' ? null : Number(period.value)));
+
+  // Keep the native picker and its selected value, but avoid printing the same year twice.
+  const menuText = active ? T('dash.periodOther') : period.selectedOptions[0].textContent;
+  return h(
+    'div.recap-controls',
+    h(
+      'div.recap-period',
+      { role: 'group', 'aria-label': T('dash.periodLabel') },
+      h(
+        'button.btn.recap-year',
+        { type: 'button', id: 'recap-year', 'aria-pressed': String(active), onclick: () => !active && app.setRange(suggested) },
+        active ? icon(ICONS.check) : null,
+        T('story.tagYear', { y: suggested })
+      ),
+      h('label.btn.recap-menu', h('span', { 'aria-hidden': 'true' }, menuText), icon('M6 9l6 6 6-6'), period)
+    ),
+    h('span.recap-dates', { 'aria-live': 'polite' }, L.dateRange(S.range.firstT, S.range.lastT)),
+    h(
+      'button.btn.recap-gift',
+      { id: 'gift-open', type: 'button', 'aria-haspopup': 'dialog', onclick: () => app.openGift() },
+      icon(GIFT), T('dash.saveGift')
+    )
+  );
+}
 
 export function renderDashboard(app) {
   const { L, stats: S } = app;
@@ -21,21 +65,12 @@ export function renderDashboard(app) {
   const fact = (text) => h('p.fact', text);
 
   // ---- sticky bar ----------------------------------------------------------------
-  const period = h(
-    'select.select',
-    { id: 'period', 'aria-label': T('dash.periodLabel') },
-    h('option', { value: 'all', selected: app.range.year === null }, T('dash.periodAll')),
-    app.years
-      .slice()
-      .reverse()
-      .map((y) => h('option', { value: String(y.y), selected: app.range.year === y.y }, T('dash.periodYear', { y: y.y })))
-  );
-  period.addEventListener('change', () => app.setRange(period.value === 'all' ? null : Number(period.value)));
   const anonBox = h('input', { type: 'checkbox', id: 'anon', checked: app.anon });
   anonBox.addEventListener('change', () => app.setAnon(anonBox.checked));
   const watch = (extra = '') => h('button.btn.btn-hot' + extra, { type: 'button', onclick: () => app.openStory(), disabled: !S.totals.messages }, icon(ICONS.play, { fill: true }), T('dash.watch'));
 
-  const subtitle = [T('platform.' + S.chat.platform), S.totals.messages ? L.dateRange(S.range.firstT, S.range.lastT) : null, L.count('person', S.people.length)].filter(Boolean).join(' · ');
+  const periodLabel = app.range.year === null ? T('dash.periodAll') : T('dash.periodYear', { y: app.range.year });
+  const subtitle = [T('platform.' + S.chat.platform), periodLabel, L.count('person', S.people.length)].join(' · ');
   const bar = h(
     'header.bar',
     h(
@@ -44,7 +79,6 @@ export function renderDashboard(app) {
       h('div.bar-title', h('h1', { title: app.title }, app.title), h('span', subtitle)),
       h(
         'div.bar-actions',
-        app.years.length ? period : null,
         h('label.toggle', { for: 'anon' }, anonBox, T('dash.anonymize')),
         h('button.btn.btn-ghost.btn-sm', { type: 'button', onclick: () => app.setLang(app.lang === 'ru' ? 'en' : 'ru'), 'aria-label': T('common.lang'), title: T('common.lang') }, T('common.langCode')),
         watch('.btn-sm')
@@ -314,6 +348,6 @@ export function renderDashboard(app) {
 
   // On a phone the bar scrolls away, so the main action stays within reach at the bottom.
   const fab = h('div.fab', watch());
-  const node = h('div', bar, h('main.wrap', banner, kpis, people, timeline, rhythm, pace, words, emoji, media, records, awards, table, end), h('footer.foot.wrap.dash-foot', h('p', T('footer.disclaimer')), h('p', T('footer.privacy'))), fab);
+  const node = h('div', bar, h('main.wrap', banner, recapControls(app), kpis, people, timeline, rhythm, pace, words, emoji, media, records, awards, table, end), h('footer.foot.wrap.dash-foot', h('p', T('footer.disclaimer')), h('p', T('footer.privacy'))), fab);
   return { node, dispose: () => disposers.forEach((fn) => fn()) };
 }

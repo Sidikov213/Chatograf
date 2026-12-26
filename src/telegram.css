@@ -1,0 +1,30 @@
+.tg {
+  --tg-t: max(env(safe-area-inset-top,0px),calc(var(--tg-safe-top,0px) + var(--tg-content-top,0px)));
+  --tg-b: max(env(safe-area-inset-bottom,0px),calc(var(--tg-safe-bottom,0px) + var(--tg-content-bottom,0px)));
+  --tg-r: max(env(safe-area-inset-right,0px),calc(var(--tg-safe-right,0px) + var(--tg-content-right,0px)));
+  --tg-l: max(env(safe-area-inset-left,0px),calc(var(--tg-safe-left,0px) + var(--tg-content-left,0px)));
+  overscroll-behavior-y:contain;
+}
+.tg body {padding:var(--tg-t) var(--tg-r) var(--tg-b) var(--tg-l)}
+.tg .bar {top:var(--tg-t)}
+.tg .player {padding:var(--tg-t) var(--tg-r) var(--tg-b) var(--tg-l);height:min(100%,var(--tg-height,100%))}
+.tg .gift-dialog {
+  inset:var(--tg-t) var(--tg-r) var(--tg-b) var(--tg-l);
+  max-height:calc(min(var(--tg-height,100dvh),100dvh) - var(--tg-t) - var(--tg-b) - 12px);
+  max-width:calc(100% - var(--tg-r) - var(--tg-l) - 12px);
+}
+.tg .tg-hint {font-size:14px;line-height:1.45;color:var(--muted);}
+.tg .tg-browser {font-size:14px;min-height:40px}
+.tg .hero-copy {gap:16px}
+.tg .hero h1 {font-size:clamp(29px,6.6vw,48px)}
+.tg .top-source {display:none}
+.tg .drop-title {font-size:17px}
+@media (max-width:560px) {
+  .tg .top {padding-block:12px}
+  .tg .hero {padding-top:6px}
+  .tg .drop {padding:14px;gap:10px}
+  .tg .drop-actions>*:not(input) {width:100%;margin:0;min-height:46px;}
+  .tg .drop-how {min-height:32px;}
+  .tg .lead {font-size:15px;}
+  .tg .fab {padding-bottom:calc(12px + var(--tg-b))}
+}

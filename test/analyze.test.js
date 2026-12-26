@@ -148,11 +148,12 @@ test('yearCounts and defaultRange', () => {
     return { participants: [{ name: 'A' }], messages, title: '', type: 'personal', platform: 'telegram' };
   };
   assert.deepEqual(yearCounts(mk([[2025, 5, 3], [2026, 2, 2]])).map((y) => [y.y, y.n]), [[2025, 3], [2026, 2]]);
-  assert.equal(defaultRange(mk([[2025, 6, 400], [2026, 6, 500]])).year, 2026);
-  assert.equal(defaultRange(mk([[2025, 6, 400], [2026, 1, 350]])).year, 2025, 'January is not a year in review yet');
+  const june = { now: new Date(2026, 5, 30) };
+  assert.equal(defaultRange(mk([[2025, 6, 400], [2026, 6, 500]]), june).year, 2026);
+  assert.equal(defaultRange(mk([[2025, 6, 400], [2026, 1, 350]]), { now: new Date(2026, 0, 29) }).year, 2025, 'January is not a year in review yet');
   assert.equal(defaultRange(mk([[2026, 1, 350]])).year, 2026, 'a brand-new chat still gets its year');
-  assert.equal(defaultRange(mk([[2025, 6, 50], [2026, 6, 60]])).year, null, 'small chats show everything');
-  const r = defaultRange(mk([[2025, 6, 400], [2026, 6, 500]]));
+  assert.equal(defaultRange(mk([[2025, 6, 50], [2026, 6, 60]]), june).year, 2026, 'small chats follow the same year rule');
+  const r = defaultRange(mk([[2025, 6, 400], [2026, 6, 500]]), june);
   assert.equal(r.from, localEpoch(2026, 1, 1));
   assert.equal(r.to, localEpoch(2027, 1, 1) - 1);
 });

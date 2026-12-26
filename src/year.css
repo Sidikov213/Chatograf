@@ -1,0 +1,70 @@
+/* Keep the selected period and the gift preview beside the numbers they affect. */
+.recap-controls {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px 18px;
+  align-items: center;
+  margin-top: 20px;
+}
+.recap-period {
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+}
+.recap-period .btn {
+  min-height: 40px;
+  gap: 6px;
+  padding-inline: 16px;
+  font-size: 15px;
+  background: transparent;
+  border-color: transparent;
+}
+.recap-period .btn:hover { border-color: var(--ink); }
+.recap-period .btn svg { width: 17px; height: 17px; }
+.recap-period .recap-year[aria-pressed="true"],
+.recap-period .recap-year[aria-pressed="false"] + .recap-menu {
+  background: var(--ink);
+  color: var(--bg);
+}
+.recap-menu { position: relative; }
+.recap-menu:focus-within { outline: 3px solid var(--brand); outline-offset: 2px; }
+.recap-menu select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--surface);
+}
+.recap-dates { font-size: 14.5px; line-height: 1.35; color: var(--muted); }
+.recap-gift {
+  background: var(--brand);
+  color: var(--brand-ink);
+  border-color: var(--brand);
+  font-weight: 700;
+}
+.recap-controls + .kpis { padding-top: 24px; }
+
+@media (max-width: 840px) {
+  .recap-controls { grid-template-columns: auto auto; justify-content: space-between; gap: 10px 8px; }
+  .recap-gift { grid-area: 1 / 2; }
+  .recap-dates { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  .recap-controls { display: flex; flex-direction: column; align-items: stretch; margin-top: 16px; }
+  .recap-period .btn { flex: 1; padding-inline: 8px; min-height: 42px; }
+  .recap-dates { text-align: center; font-size: 14px; }
+  .recap-gift { min-height: 46px; }
+  .recap-controls + .kpis { padding-top: 18px; }
+}
+@media (max-width: 380px) {
+  .recap-period .btn { font-size: 13.5px; gap: 4px; padding-inline: 3px; }
+  .recap-period .btn svg { width: 15px; }
+}

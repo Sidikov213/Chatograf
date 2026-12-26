@@ -35,9 +35,9 @@ export function buildSlides(S, env) {
 
   const y1 = parts(S.range.firstT).y;
   const y2 = parts(S.range.lastT).y;
-  const single = y1 === y2;
-  const bigLabel = single ? String(y1) : `${y1}–${y2}`;
-  const tag = single ? T('story.tagYear', { y: y1 }) : T('story.tagAll');
+  const single = y1 === y2 && Number.isFinite(S.range.from) && Number.isFinite(S.range.to);
+  const bigLabel = y1 === y2 ? String(y1) : `${y1}–${y2}`;
+  const tag = single ? T('story.tagYear', { y: y1 }) : T('story.tagAll', { years: bigLabel });
 
   /** A figure and the number its unit should agree with ("12,5 тыс. сообщений", not "сообщения"). */
   const fig = (n) => (n < 100000 ? [L.num(n), Math.round(n)] : [L.compact(n), 5]);
@@ -55,7 +55,7 @@ export function buildSlides(S, env) {
       spaced(c, 1.5);
       label(c, L.dict.brand.toUpperCase(), X0 + 74, 188, pal.fg);
       spaced(c, 0);
-      setFont(c, 'text', 600, 30);
+      fit(c, tag, 'text', 600, 30, CW * 0.53);
       label(c, tag, X1, 188, alpha(pal.fg, 0.78), 'right');
     }, 0);
   };
@@ -612,7 +612,7 @@ export function buildSlides(S, env) {
     streak: T('story.streak.kicker'), speed: T('story.speed.kicker'), words: T('story.words.kicker'), emoji: T('story.emoji.kicker'),
     media: T('story.media.kicker'), awards: T('story.awards.kicker'), summary: T('story.outro.kicker'),
   };
-  for (const s of slides) s.label = names[s.id] || '';
+  for (const s of slides) s.label = s.id === 'cover' ? tag : `${names[s.id]} · ${tag}`;
   return slides;
 }
 

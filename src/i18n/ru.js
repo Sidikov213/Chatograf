@@ -153,6 +153,8 @@ export default {
     periodLabel: 'Период',
     periodAll: 'Всё время',
     periodYear: '{y} год',
+    periodOther: 'Другой период',
+    saveGift: 'Сохранить для друга',
     anonymize: 'Скрыть имена',
     exportCsv: 'Скачать таблицу (CSV)',
     exportJson: 'Скачать цифры (JSON)',
@@ -299,7 +301,7 @@ export default {
 
   story: {
     tagYear: 'Итоги {y}',
-    tagAll: 'Итоги чата',
+    tagAll: 'Всё время · {years}',
     intro: { kickerYear: 'Итоги года', kickerAll: 'Вся история чата', sub: 'Главное о вашей переписке — в цифрах' },
     messages: { kicker: 'За это время вы отправили', perDay: '≈ {n} в день', words: 'Это {words}', aloud: 'Читать вслух — {dur} без пауз' },
     who: { kicker: 'Кто сколько написал', lead: 'Главный голос — {name}', duel: 'Баланс переписки', others: 'Остальные' },

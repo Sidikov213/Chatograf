@@ -11,9 +11,9 @@ export function serve(dir, port = 4173) {
   const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://localhost');
-      const rel = decodeURIComponent(url.pathname).replace(/^\/+/, '') || 'index.html';
-      const file = path.resolve(dir, rel);
-      if (!file.startsWith(path.resolve(dir))) throw new Error('outside');
+      const rel = decodeURIComponent(url.pathname).replace(/^\/+/, '');
+      const file = path.resolve(dir, !rel || rel.endsWith('/') ? rel + 'index.html' : rel);
+      if (!file.startsWith(path.resolve(dir) + path.sep)) throw new Error('outside');
       const data = await readFile(file);
       res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
       res.end(data);

@@ -3,6 +3,7 @@
 import { h, fill, icon, ICONS, logoSvg } from './dom.js';
 import { renderSlide, FINAL } from '../story/slides.js';
 import { STANDALONE, REPO, reducedMotion } from './platform.js';
+import { coverArt } from '../gift/art.js';
 
 /** Logo, language switch and (when configured) a link to the source. */
 export function topBar(app, onHome) {
@@ -57,6 +58,7 @@ export function dropReader(dataTransfer) {
 export function renderLanding(app) {
   const L = app.L;
   const T = L.t;
+  const text = (ru, en) => L.lang === 'ru' ? ru : en;
   const disposers = [];
 
   // ---- drop zone ---------------------------------------------------------------
@@ -65,13 +67,14 @@ export function renderLanding(app) {
     if (input.files && input.files.length) app.loadFiles([...input.files]);
     input.value = '';
   });
-  const dropTitle = h('div.drop-title', T('landing.dropTitle'));
+  const dropTitle = h('div.drop-title', app.host ? text('Выберите экспорт переписки', 'Choose a chat export') : T('landing.dropTitle'));
   const drop = h(
     'div.drop',
     dropTitle,
     h('div.drop-actions', input, h('label.btn.btn-hot', { for: 'chat-file' }, icon(ICONS.upload), T('landing.dropButton')), h('button.btn', { type: 'button', onclick: () => app.openDemo() }, T('landing.dropDemo'))),
     h('div.drop-formats', T('landing.dropFormats')),
-    h('button.link-btn.drop-how', { type: 'button', onclick: () => howSection.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' }) }, T('landing.howLink'))
+    h('button.link-btn.drop-how', { type: 'button', onclick: () => howSection.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' }) }, T('landing.howLink')),
+    app.host && h('p.tg-hint', text('Бот не читает ваши чаты. Сохраните экспорт из Telegram Desktop на устройство и выберите его здесь. Отправлять файл боту не нужно.', 'The bot cannot read your chats. Save an export from Telegram Desktop to this device and choose it here. Do not send the file to the bot.'))
   );
 
   let depth = 0;
@@ -192,15 +195,25 @@ export function renderLanding(app) {
   disposers.push(() => window.removeEventListener('resize', onResize), () => cancelAnimationFrame(raf));
 
   // ---- sections ------------------------------------------------------------------
+  const drawing = h('span.gift-sample-art', { 'aria-hidden': 'true' });
+  // Static application artwork, independent of the selected chat.
+  drawing.innerHTML = coverArt();
+  const giftSample = h('button.gift-sample', { type:'button', 'aria-haspopup':'dialog', onclick:app.openSample },
+    drawing, h('span', h('strong', text('Итоги для друга', 'Recap for a friend')),
+      h('span', text('Смотреть пример из 6 экранов', 'Preview the six-page gift'))), icon(ICONS.next));
   const hero = h(
     'section.hero.wrap',
     h(
       'div.hero-copy',
       h('p.eyebrow', T('landing.eyebrow')),
       h('h1', T('landing.h1')),
-      h('p.lead', T('landing.lead')),
+      h('p.lead', app.host
+        ? text('Узнайте, кто пишет чаще и кто быстрее отвечает. Переписка останется на устройстве.', 'See who texts more and who replies fastest. Your chats stay on your device.')
+        : T('landing.lead')),
       errors,
-      drop
+      drop,
+      giftSample,
+      app.host && h('button.link-btn.tg-browser', { type:'button', onclick: app.host.openBrowser }, text('Открыть сайт в браузере', 'Open website in browser'))
     ),
     h('div.hero-preview', phone, caption),
     h('ul.trust', L.dict.landing.trust.map((x) => h('li', h('strong', icon(ICONS.check), x.t), x.d)))

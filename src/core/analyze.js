@@ -1,7 +1,7 @@
 // The analytics engine: one pass over the messages, then a few sorts.
 // Pure and DOM-free — the same code runs in the browser and in `node --test`.
 
-import { DAY, HOUR, MIN, dowOfDay, parts, monthKey, monthKeyParts, localEpoch } from './time.js';
+import { DAY, HOUR, MIN, dowOfDay, parts, monthKey, monthKeyParts, yearRange } from './time.js';
 import { RE_WORD, findEmoji, emojiKey, emojiDisplay, isLaugh, isContentWord, RE_LINK, domainOf, capsInfo, snippet, LAUGH_EMOJI, FILLERS } from './text.js';
 import { computeAwards } from './awards.js';
 
@@ -72,23 +72,21 @@ export function yearCounts(chat) {
 }
 
 /**
- * The period a "year in review" should open with: the latest year that has
- * enough in it, or everything when the chat is small.
- * @returns {{year: number|null, from: number, to: number}}
+ * Which year to suggest for a recap and the dashboard shortcut. January and
+ * February are still recap season for the preceding year. Use the viewer's
+ * calendar only for this suggestion, never to shift dates in the export.
+ * Archives without that year open on their newest year, even for short chats.
  */
-export function defaultRange(chat, minMessages = 300) {
-  const years = yearCounts(chat);
-  const whole = { year: null, from: -Infinity, to: Infinity };
-  if (!years.length) return whole;
-  const pick = (y) => ({ year: y.y, from: localEpoch(y.y, 1, 1), to: localEpoch(y.y + 1, 1, 1) - 1 });
-  const last = years[years.length - 1];
-  const prev = years[years.length - 2];
-  // A year that has barely begun (January, February) is not a year in review yet.
-  const begun = parts(last.lastT).mo >= 3 || !prev;
-  if (last.n >= minMessages && begun) return pick(last);
-  if (prev && prev.n >= minMessages) return pick(prev);
-  if (last.n >= minMessages) return pick(last);
-  return whole;
+export function recapYear(years, now = new Date()) {
+  if (!years.length) return null;
+  const target = now.getFullYear() - (now.getMonth() < 2 ? 1 : 0);
+  return years.some(({ y }) => y === target) ? target : years[years.length - 1].y;
+}
+
+/** @returns {{year: number|null, from: number, to: number}} */
+export function defaultRange(chat, { now } = {}) {
+  const year = recapYear(yearCounts(chat), now);
+  return year === null ? { year, from: -Infinity, to: Infinity } : { year, ...yearRange(year) };
 }
 
 /**
