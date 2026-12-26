@@ -2,7 +2,11 @@
 
 **A year in review for your chats.** Drop an export from Telegram, WhatsApp or Instagram and get statistics plus story-style cards. Everything is computed in the browser: your messages never leave your device.
 
-**Open it:** https://sidikov213.github.io/Chatograf/ · [Русская версия](README.md)
+[Open in Telegram](https://t.me/ChatografBot?startapp) · [Website](https://sidikov213.github.io/Chatograf/) · [Русская версия](README.md)
+
+**On your phone.** Select messages, copy them, choose “Paste text” and tap “See my recap”. On iPhone, Copy may be under Share. See word and emoji totals plus speaker counts if the copied text includes names. Only totals and emoji appear on the PNG.
+
+**Full year.** Open a chat in Telegram Desktop → ⋮ → Export chat history. Deselect media and export as HTML or JSON. Drop the chat folder on the website or choose “Full chat” → “Telegram folder”. The files stay on your computer.
 
 ![Cards from the demo chat](docs/img/cards-en.png)
 
@@ -22,6 +26,8 @@
 ![Dashboard](docs/img/dashboard-en.png)
 
 ## Privacy
+
+Chatograph never requests clipboard access. You paste the text yourself. The field clears after calculation and your device manages its own clipboard. Speakers are inferred from formatting and identical names are combined. Dates and message counts appear only for recognised transcripts with timestamps. The laughter count includes words like “haha” and individual laughing emoji.
 
 The gift omits names and the title by default. You can explicitly include them when dashboard anonymity is off. Only selected aggregate statistics are included. No raw messages, quotes, frequent words, URLs from the conversation or user identifiers are embedded. Review the preview before sharing. Other exports have different contents.
 
@@ -67,6 +73,7 @@ End-to-end test in a browser (needs Playwright with Chromium):
 npx playwright install chromium
 npm run e2e          # add -- --video to record the story as well
 npm run e2e:recap    # privacy, year selection, gift and Telegram host simulation
+npm run e2e:paste    # pasted excerpts, PNG and Telegram folder picker
 ```
 
 ## Deploying

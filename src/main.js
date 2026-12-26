@@ -14,6 +14,7 @@ import { giftDialog } from './ui/gift-dialog.js';
 import { h, nextFrame } from './ui/dom.js';
 import { renderLanding, topBar, dropReader } from './ui/landing.js';
 import { renderDashboard } from './ui/dashboard.js';
+import { renderSnippet } from './ui/snippet.js';
 import { siteLabel, saveBlob, store, STANDALONE } from './ui/platform.js';
 
 const root = document.getElementById('app');
@@ -22,7 +23,9 @@ const site = siteLabel();
 const state = {
   lang: 'en',
   L: null,
-  screen: 'landing', // landing | loading | picker | dashboard
+  screen: 'landing', // landing | loading | picker | dashboard | snippet
+  snippet: null,
+  preferPaste: null,
   loadingText: '',
   errors: [],
   chats: [],
@@ -74,6 +77,14 @@ function app() {
     errors: state.errors,
     demo: state.demo,
     loadFiles,
+    preferPaste: state.preferPaste,
+    openFull: () => { state.preferPaste = false; reset(); },
+    openSnippet: (summary) => {
+      state.snippet = summary;
+      state.preferPaste = true;
+      state.errors = [];
+      setHash('snippet');
+    },
     openDemo,
     openSample: () => openChat(demoChat(state.lang), true, true),
     openDemoStory: () => setHash('demo'),
@@ -103,7 +114,9 @@ function render() {
   if (view && view.dispose) view.dispose();
   const a = app();
   const L = state.L;
-  if (state.screen === 'dashboard' && state.stats) {
+  if (state.screen === 'snippet' && state.snippet) {
+    view = renderSnippet(a, state.snippet, site);
+  } else if (state.screen === 'dashboard' && state.stats) {
     view = renderDashboard(a);
     view.kind = 'dashboard';
   } else if (state.screen === 'loading') {
@@ -127,7 +140,7 @@ function render() {
     view.kind = 'landing';
   }
   root.replaceChildren(view.node);
-  host?.backVisible(state.screen === 'dashboard' || state.screen === 'picker' || !!player || !!gift);
+  host?.backVisible(['dashboard','picker','snippet'].includes(state.screen) || !!player || !!gift);
   window.scrollTo(0, scroll);
 }
 
@@ -159,6 +172,8 @@ async function loading(text) {
 }
 
 async function loadFiles(files) {
+  state.snippet = null;
+  state.preferPaste = null;
   state.errors = [];
   await loading(state.L.t('loading.reading'));
   let result;
@@ -219,7 +234,11 @@ function setAnon(value) {
 }
 
 function reset() {
+  if (state.screen === 'snippet' && currentHash() === 'snippet') {
+    history.replaceState(null, '', location.pathname + location.search);
+  }
   closeGift();
+  state.snippet = null;
   state.chat = null;
   state.stats = null;
   state.chats = [];
@@ -266,6 +285,12 @@ function closeGift() {
 
 function route() {
   const hash = currentHash();
+  if (hash === 'snippet' && state.snippet) {
+    state.screen = 'snippet';
+    render();
+    return;
+  }
+  state.snippet = null;
   const hasChat = Boolean(state.chat && state.stats);
   if (hash !== 'gift') closeGift();
   if (hash === 'gift' && hasChat && state.stats.totals.messages) {
@@ -361,7 +386,7 @@ export function boot(telegram = null) {
   host?.onBack(() => {
     if (gift) leavePlayer('chat');
     else if (player) player.close();
-    else if (state.screen === 'dashboard' || state.screen === 'picker') reset();
+    else if (['dashboard','picker','snippet'].includes(state.screen)) reset();
   });
   host?.ready();
 

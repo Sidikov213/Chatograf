@@ -2,8 +2,9 @@
 
 import { h, fill, icon, ICONS, logoSvg } from './dom.js';
 import { renderSlide, FINAL } from '../story/slides.js';
-import { STANDALONE, REPO, reducedMotion } from './platform.js';
+import { STANDALONE, REPO, reducedMotion, siteLabel } from './platform.js';
 import { coverArt } from '../gift/art.js';
+import { analyzeSnippet, MAX_PASTE } from '../core/snippet.js';
 
 /** Logo, language switch and (when configured) a link to the source. */
 export function topBar(app, onHome) {
@@ -67,14 +68,82 @@ export function renderLanding(app) {
     if (input.files && input.files.length) app.loadFiles([...input.files]);
     input.value = '';
   });
-  const dropTitle = h('div.drop-title', app.host ? text('Выберите экспорт переписки', 'Choose a chat export') : T('landing.dropTitle'));
+  const phoneLayout = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const fileTitle = phoneLayout
+    ? text('Выберите сохранённый экспорт', 'Choose a saved export')
+    : text('Перетащите файл или папку чата', 'Drop a chat file or folder here');
+  const dropTitle = h('div.drop-title', fileTitle);
+  const folder = h('input.sr-only', {type:'file', id:'chat-folder', webkitdirectory:true, multiple:true});
+  folder.addEventListener('change', () => {
+    const files = [...folder.files].filter(file => /^(?:result\.json|messages\d*\.html)$/i.test(file.name)
+      && file.webkitRelativePath.split('/').length === 2);
+    folder.value = '';
+    if (files.length) app.loadFiles(files);
+    else folderHint.textContent = text('В этой папке нет result.json или messages.html. Выберите папку экспорта одного чата.', 'No result.json or messages.html found. Choose the export folder for a single chat.');
+  });
+  const folderHint = h('p.sub', {role:'status'});
+  const help = () => howSection.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+  const filesPanel = h('div.import-panel', {id:'import-files'},
+    dropTitle,
+    h('div.drop-actions', input, h('label.btn.btn-hot', { for: 'chat-file' }, icon(ICONS.upload), T('landing.dropButton')),
+      !phoneLayout && 'webkitdirectory' in folder && [folder, h('label.btn', {for:'chat-folder'}, text('Папка Telegram', 'Telegram folder'))]),
+    folderHint,
+    h('div.drop-formats', T('landing.dropFormats')),
+    h('button.link-btn.drop-how', {type:'button', onclick:help}, T('landing.howLink')),
+    h('p.sub', phoneLayout ? text('В Telegram экспорт доступен на компьютере. Откройте Чатограф там же, чтобы не переносить файлы на телефон.',
+      'Telegram exports are available on desktop. Open Chatograph there to skip transferring the files.')
+      : text('В Telegram Desktop откройте чат → ⋮ → «Экспорт истории чата». Отключите медиа. Подойдут HTML и JSON.',
+        'In Telegram Desktop open your chat → ⋮ → Export chat history. Deselect media. HTML and JSON both work.')));
+
+  const field = h('textarea', {
+    id:'paste-text', rows:3, autocomplete:'off', autocorrect:'off', autocapitalize:'off', spellcheck:'false',
+    'aria-label': text('Сообщения из чата','Messages from a chat'),
+    placeholder: phoneLayout ? text('Зажмите здесь и выберите «Вставить»', 'Touch and hold here, then tap Paste') : text('Вставьте сообщения сюда', 'Paste messages here'),
+  });
+  const hint = h('p.clip-error', {role:'alert'});
+  const clear = h('button.link-btn', {type:'button', hidden:true, onclick:()=>{field.value=''; update(); field.focus();}}, text('Очистить','Clear'));
+  const run = h('button.btn.btn-hot', {id:'paste-run', type:'button', disabled:true, onclick:()=>{
+    const result = analyzeSnippet(field.value);
+    if (!result) {
+      hint.textContent = text('Вставьте текст сообщений или эмодзи.', 'Paste some message text or emoji.');
+      return;
+    }
+    field.value = '';
+    update();
+    app.openSnippet(result);
+  }}, text('Показать итоги', 'See my recap'), icon(ICONS.next));
+  function update() {
+    const tooBig = field.value.length > MAX_PASTE;
+    clear.hidden = !field.value;
+    hint.textContent = tooBig ? text('Скопируйте меньше сообщений или выберите файл во вкладке «Весь чат».',
+      'Copy fewer messages or choose a file under Full chat.') : '';
+    run.disabled = tooBig || !field.value.trim();
+  }
+  field.addEventListener('input',update);
+  const pastePanel = h('div.import-panel', {id:'import-paste'},
+    h('div.paste-label', h('label', {for:'paste-text'}, text('Фрагмент чата','Chat excerpt')), clear),
+    h('p.sub', ios
+      ? text('Выделите сообщения в Telegram → «Поделиться» → «Скопировать». Вернитесь сюда и вставьте текст.',
+        'Select messages in Telegram → Share → Copy. Come back here and paste the text.')
+      : text('Выделите сообщения в чате, нажмите «Копировать» и вставьте их сюда.',
+        'Select messages in a chat, copy them and paste them here.')),
+    field, hint, run,
+    h('p.sub', text('Текст остаётся на устройстве.', 'Your text stays on this device.')));
+  const pasteTab = h('button', { type:'button', id:'paste-mode', 'aria-controls':'import-paste', onclick:()=>mode(true) }, text('Без файла','Paste text'));
+  const fileTab = h('button', { type:'button', id:'file-mode', 'aria-controls':'import-files', onclick:()=>mode(false) }, text('Весь чат','Full chat'));
+  function mode(paste) {
+    pasteTab.setAttribute('aria-pressed',String(paste));
+    fileTab.setAttribute('aria-pressed',String(!paste));
+    pastePanel.hidden = !paste;
+    filesPanel.hidden = paste;
+  }
+  mode(!app.errors?.length && (app.preferPaste ?? (phoneLayout || !!app.host)));
   const drop = h(
     'div.drop',
-    dropTitle,
-    h('div.drop-actions', input, h('label.btn.btn-hot', { for: 'chat-file' }, icon(ICONS.upload), T('landing.dropButton')), h('button.btn', { type: 'button', onclick: () => app.openDemo() }, T('landing.dropDemo'))),
-    h('div.drop-formats', T('landing.dropFormats')),
-    h('button.link-btn.drop-how', { type: 'button', onclick: () => howSection.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' }) }, T('landing.howLink')),
-    app.host && h('p.tg-hint', text('Бот не читает ваши чаты. Сохраните экспорт из Telegram Desktop на устройство и выберите его здесь. Отправлять файл боту не нужно.', 'The bot cannot read your chats. Save an export from Telegram Desktop to this device and choose it here. Do not send the file to the bot.'))
+    h('div.import-mode', {role:'group','aria-label':text('Как добавить чат','How to add your chat')}, pasteTab, fileTab),
+    pastePanel, filesPanel,
+    h('button.link-btn.clip-demo', {type:'button',onclick:app.openDemo}, T('landing.dropDemo'))
   );
 
   let depth = 0;
@@ -84,7 +153,7 @@ export function renderLanding(app) {
     // instead of two and pull the zone out from under the file being dragged.
     dropTitle.style.minHeight = on ? dropTitle.offsetHeight + 'px' : '';
     drop.classList.toggle('is-over', on);
-    dropTitle.textContent = T(on ? 'landing.dropActive' : 'landing.dropTitle');
+    dropTitle.textContent = on ? T('landing.dropActive') : fileTitle;
   };
   const onEnter = (e) => {
     if (!hasFiles(e)) return;
@@ -111,10 +180,19 @@ export function renderLanding(app) {
     if (files.length) {
       e.preventDefault();
       app.loadFiles(files);
+    } else if (e.target !== field && e.clipboardData && !e.defaultPrevented) {
+      const pasted = e.clipboardData.getData('text/plain');
+      if (!pasted.trim()) return;
+      e.preventDefault();
+      mode(true);
+      field.value = pasted;
+      update();
+      field.focus();
     }
   };
   window.addEventListener('paste', onPaste);
   disposers.push(() => window.removeEventListener('paste', onPaste));
+  disposers.push(() => { field.value = ''; });
   for (const [type, fn] of [['dragenter', onEnter], ['dragover', onOver], ['dragleave', onLeave], ['drop', onDrop]]) {
     window.addEventListener(type, fn);
     disposers.push(() => window.removeEventListener(type, fn));
@@ -205,11 +283,10 @@ export function renderLanding(app) {
     'section.hero.wrap',
     h(
       'div.hero-copy',
-      h('p.eyebrow', T('landing.eyebrow')),
-      h('h1', T('landing.h1')),
-      h('p.lead', app.host
-        ? text('Узнайте, кто пишет чаще и кто быстрее отвечает. Переписка останется на устройстве.', 'See who texts more and who replies fastest. Your chats stay on your device.')
-        : T('landing.lead')),
+      h('p.eyebrow', app.host ? text('Итоги переписки', 'Chat recap') : T('landing.eyebrow')),
+      h('h1', app.host ? text('Ваш чат в цифрах', 'Your chat in numbers') : T('landing.h1')),
+      h('p.lead', text('Вставьте несколько сообщений или выберите файл за весь год.',
+        'Paste a few messages or choose an export for your year in review.')),
       errors,
       drop,
       giftSample,
@@ -237,14 +314,17 @@ export function renderLanding(app) {
     fill(stepsBox, h('ol.steps', L.dict.how[key].map((s) => h('li', h('span', s)))), key === 'telegram' ? h('p.note', T('how.telegramNote')) : null);
   }
   showTab(tab);
-  const howSection = h('section.section.wrap', { id: 'how' }, h('div.section-head', h('h2', T('how.title'))), h('div.tabs', { role: 'group', 'aria-label': T('how.title') }, tabButtons), stepsBox);
+  const site = siteLabel();
+  const howSection = h('section.section.wrap', { id: 'how' }, h('div.section-head', h('h2', T('how.title'))), h('div.tabs', { role: 'group', 'aria-label': T('how.title') }, tabButtons), stepsBox,
+    h('div.how-actions', h('button.btn.btn-hot', {type:'button',onclick:()=>input.click()}, icon(ICONS.upload),T('landing.dropButton')),
+      site && h('span.sub',text('На компьютере откройте ', 'On your computer, open '), h('b', site))));
 
   const faqItems = L.dict.faq.items.map((x, i) => h('details', i === 0 ? { open: true } : null, h('summary', x.q), h('p', x.a + (i === 0 && STANDALONE ? ' ' + T('faq.standalone') : ''))));
   const faq = h('section.section.wrap', h('div.section-head', h('h2', T('faq.title'))), h('div.faq', faqItems));
 
   const foot = h('footer.foot.wrap', h('p', T('footer.disclaimer')), h('p', T('footer.privacy'), REPO ? [' ', h('a', { href: REPO, target: '_blank', rel: 'noopener' }, T('common.source'))] : null));
 
-  const node = h('div', topBar(app), h('main', hero, inside, howSection, faq), foot);
+  const node = h('div', topBar(app), h('main', hero, howSection, inside, faq), foot);
   if (app.demo) setDemo(app.demo);
 
   return {

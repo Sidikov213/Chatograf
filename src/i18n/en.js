@@ -21,6 +21,8 @@ export default {
   units: {
     message: f('message', 'messages'),
     word: f('word', 'words'),
+    questionMark: f('question mark', 'question marks'),
+    laugh: f('laugh', 'laughs'),
     day: f('day', 'days'),
     time: f('time', 'times'),
     person: f('person', 'people'),
@@ -84,12 +86,12 @@ export default {
   how: {
     title: 'How to export a chat',
     telegram: [
-      'Open Telegram Desktop on a computer: the mobile apps cannot export.',
-      'Open the chat, click ⋮ in the top right corner and choose “Export chat history”.',
-      'Untick photos, videos and files. Set the format to “Machine-readable JSON”.',
-      'Click “Export” and drop the result.json file here.',
+      'Open your chat in Telegram Desktop on your computer.',
+      'Click ⋮ and choose “Export chat history”.',
+      'Deselect media and click “Export”. Both HTML and JSON work.',
+      'Click “Show in folder” and drag the chat folder into Chatograph.',
     ],
-    telegramNote: 'Already exported as HTML? That works too: select all the files at once, messages.html, messages2.html and so on.',
+    telegramNote: 'You can also select result.json or all HTML pages together, starting with messages.html and messages2.html. On a phone without an export, choose “Paste text”.',
     whatsapp: [
       'Open the chat in WhatsApp on your phone.',
       'iPhone: tap the chat name and scroll down. Android: ⋮ → “More”.',
@@ -107,7 +109,8 @@ export default {
   faq: {
     title: 'Questions',
     items: [
-      { q: 'Will anyone see my messages?', a: 'No. The file is read right in your browser. It is not sent anywhere and not stored: close the tab and the data is gone. Check it yourself: open the page, go offline, then load the file.' },
+      { q: 'Will anyone see my messages?', a: 'Chatograph processes files and pasted text on your device. It never sends them to the bot or saves them in browser storage. Your device manages the clipboard.' },
+      { q: 'Can I try it on my phone without an export?', a: 'Select messages in a chat and copy them. On iPhone, you may find Copy under Share. Choose “Paste text” and paste the selection. If names or dates are missing, you will see only the available stats.' },
       { q: 'Which files work?', a: 'Telegram: result.json for one chat or a whole account, and the HTML export. WhatsApp: .txt and .zip from Android and iPhone. Instagram and Messenger: message_1.json files.' },
       { q: 'My chat has hundreds of thousands of messages. Will it cope?', a: 'Yes, a chat that size takes a few seconds. Export without photos and videos: they are not needed for statistics and make the file hundreds of times larger.' },
       { q: 'How are the numbers counted?', a: 'Forwarded messages count as messages but not as the sender’s words. A conversation ends after six hours of silence, and whoever writes next “started” the new one. Reply time is a median: half of the replies come faster.' },

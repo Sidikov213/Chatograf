@@ -67,7 +67,7 @@ export const ICON =
 async function main() {
   const site = (process.env.CHATOGRAPH_SITE || '').replace(/^https?:\/\//, '').replace(/\/$/, '');
   const repo = process.env.CHATOGRAPH_REPO || '';
-  const styles = await Promise.all(['styles.css', 'year.css', 'gift.css'].map(name => readFile(r('src', name), 'utf8')));
+  const styles = await Promise.all(['styles.css', 'year.css', 'gift.css', 'snippet.css'].map(name => readFile(r('src', name), 'utf8')));
   const css = (await transform((await fontsCss()) + styles.join('\n'), { loader: 'css', minify: true })).code;
   const fontLicenses = await Promise.all(FONTS.map(f => readFile(r('licenses', f.family + '-OFL.txt'), 'utf8')));
   const define = (standalone) => ({
