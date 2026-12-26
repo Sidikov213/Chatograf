@@ -9,7 +9,10 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "node build.mjs",
+    "build": "node build.mjs && node tools/build-client.mjs",
+    "build:personal": "node tools/build-client.mjs --personal",
+    "personal": "npm run build:personal && node tools/personal.mjs",
+    "e2e:client": "node e2e/client.mjs",
     "test": "node --test",
     "e2e": "node e2e/smoke.mjs",
     "e2e:recap": "node e2e/recap.mjs",
@@ -22,6 +25,9 @@
   "devDependencies": {
     "@fontsource-variable/onest": "5.3.1",
     "@fontsource-variable/unbounded": "5.3.0",
+    "@mtcute/core": "0.32.9",
+    "@mtcute/wasm": "0.32.9",
+    "@mtcute/web": "0.32.9",
     "@tma.js/bridge": "4.0.0",
     "esbuild": "0.28.2",
     "playwright": "1.66.1"

@@ -6,6 +6,7 @@ import { boot } from './main.js';
 function initTelegram() {
   const params = new URLSearchParams(location.hash.slice(1));
   const version = params.get('tgWebAppVersion');
+  const preview = (params.get('tgWebAppStartParam') ?? new URLSearchParams(location.search).get('tgWebAppStartParam')) === 'year_preview';
   const theme = params.get('tgWebAppThemeParams');
   // Telegram puts launch data in the fragment our router uses. Discard it before
   // creating history entries. Do not copy initData into storage or the DOM.
@@ -44,6 +45,10 @@ function initTelegram() {
   });
   const externalUrl = new URL('../', location.href);
   externalUrl.search = externalUrl.hash = '';
+  function openSite(address) {
+    if (address.protocol === 'https:') send('web_app_open_link', {url: address.href});
+    else window.open(address.href, '_blank', 'noopener,noreferrer');
+  }
   let previous = null;
   return {
     onBack(cb) { onEvent('back_button_pressed', cb); },
@@ -52,10 +57,9 @@ function initTelegram() {
       previous = visible;
       send('web_app_setup_back_button', {is_visible:visible});
     },
-    openBrowser() {
-      if (externalUrl.protocol === 'https:') send('web_app_open_link', {url: externalUrl.href});
-      else window.open(externalUrl.href, '_blank', 'noopener,noreferrer');
-    },
+    openBrowser: () => openSite(externalUrl),
+    // Explicit, non-sensitive preview link. The destination is fixed and receives no launch data.
+    previewYear: preview ? () => openSite(new URL('year/', externalUrl)) : null,
     ready() {
       if (isIframe()) send('iframe_ready', {reload_supported:false});
       send('web_app_ready');

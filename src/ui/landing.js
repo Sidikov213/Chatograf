@@ -288,6 +288,8 @@ export function renderLanding(app) {
       h('p.lead', text('Вставьте несколько сообщений или выберите файл за весь год.',
         'Paste a few messages or choose an export for your year in review.')),
       errors,
+      app.host?.previewYear && h('button.btn.btn-hot', {type:'button',id:'year-preview',onclick:app.host.previewYear},
+        text('Выбор чата · демо', 'Chat picker · demo'),icon(ICONS.next)),
       drop,
       giftSample,
       app.host && h('button.link-btn.tg-browser', { type:'button', onclick: app.host.openBrowser }, text('Открыть сайт в браузере', 'Open website in browser'))

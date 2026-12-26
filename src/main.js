@@ -42,6 +42,7 @@ let view = null; // {node, dispose, setDemo?}
 let player = null;
 let gift = null;
 let host = null;
+let annualReport = false;
 let playerKind = '';
 
 // ---- names -------------------------------------------------------------------
@@ -234,6 +235,11 @@ function setAnon(value) {
 }
 
 function reset() {
+  if (annualReport) {
+    history.replaceState(null,'',location.href.split('#')[0]);
+    location.reload();
+    return;
+  }
   if (state.screen === 'snippet' && currentHash() === 'snippet') {
     history.replaceState(null, '', location.pathname + location.search);
   }
@@ -285,6 +291,10 @@ function closeGift() {
 
 function route() {
   const hash = currentHash();
+  if (annualReport && !['chat','story','gift'].includes(hash)) {
+    reset();
+    return;
+  }
   if (hash === 'snippet' && state.snippet) {
     state.screen = 'snippet';
     render();
@@ -373,6 +383,21 @@ function route() {
 }
 
 // ---- boot --------------------------------------------------------------------
+
+// Separate entry point. The network client is closed before this is called.
+// No account identifiers, auth state or credentials are passed to the renderer.
+export function showYearReport(chat, lang, notice) {
+  annualReport = true;
+  state.lang = lang;
+  state.L = makeI18n(lang);
+  document.documentElement.lang = lang;
+  document.title = state.L.dict.pageTitle;
+  const badge = h('div.year-notice', { role:'status' }, notice);
+  root.before(badge);
+  history.replaceState(null, '', '#chat');
+  window.addEventListener('hashchange', route);
+  return openChat(chat, false);
+}
 
 export function boot(telegram = null) {
   host = telegram;
