@@ -19,12 +19,35 @@ const big = text => `<strong class="big${text.length > 9 ? ' wider' : text.lengt
 const row = (who, value, extra = '', color = null) =>
   `<li class="row">${color ? `<i style="background:${color}"></i>` : ''}<bdi class="who">${who}</bdi>${extra ? `<small>${extra}</small>` : ''}<b>${value}</b></li>`;
 
+// A gift only needs the visible shares and the four fastest replies. Keep
+// the original rank for anonymous labels even when a reply is from the tail.
+export function giftRoster(people) {
+  const count = people.length;
+  const shares = people.slice(0, count > 6 ? 5 : 6).map(p => p.messages);
+  const responses = [];
+  let more = false;
+  for (let i = 0; i < count; i++) {
+    const seconds = people[i].medianReply;
+    if (!Number.isFinite(seconds)) continue;
+    if (responses.length === 4) {
+      more = true;
+      if (seconds >= responses[3].seconds) continue;
+      responses.pop();
+    }
+    responses.push({ i, seconds });
+    responses.sort((a, b) => a.seconds - b.seconds);
+  }
+  return { count, shares, responses, more };
+}
+
 /**
  * names is an explicit opt-in, a callback from local participant index to
  * display name. fonts is optional, trusted @font-face CSS from our build.
  */
 export function giftHtml({ stats, L, year, names = null, title = null, fonts = '' }) {
   const { totals, people, records, range, hours } = stats;
+  const { count: personCount, shares: amounts, responses, more } = stats.roster ?? giftRoster(people);
+  if (stats.roster) names = null;
   const ru = L.lang === 'ru';
   const t = (a, b) => ru ? a : b;
   const count = totals.messages;
@@ -44,14 +67,14 @@ export function giftHtml({ stats, L, year, names = null, title = null, fonts = '
   add('cover', heading, coverArt(),
     `<h1>${titleText ? `<bdi>${titleText}</bdi>` : heading}</h1>` +
     big(L.num(count)) + unit('message', count) +
-    note(`${L.count('day', range.activeDays)} ${t('на связи', 'in touch')} · ${L.count('person', people.length)}`));
+    note(`${L.count('day', range.activeDays)} ${t('на связи', 'in touch')} · ${L.count('person', personCount)}`));
 
   const split = t('Кто сколько пишет', 'Who sent what');
-  const shares = people.slice(0, people.length > 6 ? 5 : 6).map((p, i) => ({ who: name(i), n: p.messages }));
-  if (people.length > 6) shares.push({ who: L.t('common.others'), n: count - shares.reduce((n, p) => n + p.n, 0) });
+  const shares = amounts.map((n, i) => ({ who: name(i), n }));
+  if (personCount > 6) shares.push({ who: L.t('common.others'), n: count - shares.reduce((n, p) => n + p.n, 0) });
   const proportion = n => count ? n / count : 0;
   const legend = shares.map(({ who, n }, i) => row(who, escape(L.pct1(proportion(n))), L.num(n), paint[i]));
-  add('mix', split, shareArt(shares.map(s => proportion(s.n)), L.num(people.length), L.plural('person', people.length)),
+  add('mix', split, shareArt(shares.map(s => proportion(s.n)), L.num(personCount), L.plural('person', personCount)),
     titleFor(split) + (legend.length ? `<ol class="roster">${legend.join('')}</ol>` : note(t('Сообщений пока нет.', 'No messages yet.'))));
 
   const peak = records.peakHour;
@@ -71,11 +94,9 @@ export function giftHtml({ stats, L, year, names = null, title = null, fonts = '
       t('Каждый день кто-то писал в чат. Ни одного пропуска!', 'A message every day. We never skipped a beat!')));
 
   const answer = t('Время ответа', 'Reply time');
-  const responses = people.map((p, i) => ({ i, seconds: p.medianReply }))
-    .filter(p => Number.isFinite(p.seconds)).sort((a, b) => a.seconds - b.seconds).slice(0, 4);
   const responseText = responses.length ? `<ol class="roster">${responses.map(({ i, seconds }) =>
     row(name(i), L.dur(seconds))).join('')}</ol>` +
-    caption((people.filter(p => Number.isFinite(p.medianReply)).length > 4 ? t('Четыре самых быстрых участника. ', 'Four fastest participants. ') : '') +
+    caption((more ? t('Четыре самых быстрых участника. ', 'Four fastest participants. ') : '') +
       t('Медианное время до ответа другому участнику. Паузы от шести часов в расчёт не входят.',
       'Median time to reply to someone else. Gaps of six hours or more are excluded.'))
     : note(t('Пока не было ответов в пределах шести часов.', 'No replies within six hours yet.'));

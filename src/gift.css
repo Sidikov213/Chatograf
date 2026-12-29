@@ -38,6 +38,20 @@
 .gift-tip,.gift-notice {font-size:16px;line-height:1.42;}
 .gift-data,.gift-status {font-size:14px;line-height:1.4;color:var(--muted);}
 .gift-status:empty {display:none}
+.gift-link-tools:not([hidden]) {display:grid;gap:12px;min-width:0;}
+.gift-link-tools .gift-buttons {position:static;}
+.gift-link-tools .gift-buttons button {font-size:14px;padding-inline:10px;}
+.link-manual {width:100%;min-width:0;border:1px solid var(--axis);border-radius:12px;background:var(--surface-2);color:var(--ink);padding:10px;}
+.gift-qr,.clip-link {min-width:0;}
+.gift-qr summary,.clip-link > summary {
+  cursor:pointer;color:var(--brand);font-weight:650;font-size:15px;
+  line-height:1.35;padding:12px 0;
+}
+.gift-qr svg {display:block;width:min(100%,274px);height:auto;margin:4px auto;aspect-ratio:1;border-radius:8px;}
+.clip-link {border-top:1px solid var(--line);}
+.clip-link .gift-link-tools {padding-top:4px;}
+.clip-link .gift-buttons {box-shadow:none;padding:0;}
+.clip-link .gift-tip {display:none;}
 .gift-opt {display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:600;line-height:1.3;}
 .gift-opt input {appearance:auto;width:20px;height:20px;accent-color:var(--brand);margin:0;flex:none}
 .gift-buttons {display:flex;gap:8px;flex-wrap:wrap;}

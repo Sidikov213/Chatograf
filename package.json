@@ -16,6 +16,7 @@
     "test": "node --test",
     "e2e": "node e2e/smoke.mjs",
     "e2e:recap": "node e2e/recap.mjs",
+    "e2e:links": "node e2e/links.mjs",
     "e2e:paste": "node e2e/paste.mjs",
     "e2e:picker": "node e2e/picker.mjs",
     "telegram:setup": "node tools/telegram-setup.mjs",
@@ -31,6 +32,7 @@
     "@mtcute/web": "0.32.9",
     "@tma.js/bridge": "4.0.0",
     "esbuild": "0.28.2",
-    "playwright": "1.66.1"
+    "playwright": "1.66.1",
+    "uqr": "0.1.3"
   }
 }

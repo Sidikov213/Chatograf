@@ -4,11 +4,15 @@ import { canShareFiles, reducedMotion, saveBlob, shareBlob } from './platform.js
 import { snippetCard } from '../story/snippet-card.js';
 import { pasteEditor } from './paste.js';
 import { MAX_FRAGMENTS } from '../core/snippet.js';
+import { encodeCard } from '../gift/card-link.js';
+import { giftAddress, shareLink } from './share-link.js';
 
 // The PNG only receives a whitelist of numbers and emoji, never the collection.
 export function renderSnippet(app, collection, site) {
   const stats = collection.summary();
   const multiple = stats.fragments > 1;
+  const code = encodeCard(stats);
+  const address = code && giftAddress('c-' + code);
   const { L } = app;
   const t = (ru, en) => L.lang === 'ru' ? ru : en;
   const img = h('img', { alt: t('Итоги по выбранным сообщениям', 'Card with excerpt totals'), hidden: true });
@@ -134,7 +138,9 @@ export function renderSnippet(app, collection, site) {
       h('section.clip-card',
         h('h2', {tabindex:'-1'}, t('Открытка для друзей','A card for friends')),
         h('p.sub', t('На открытке только цифры и эмодзи.', 'Just totals and emoji. Names and words stay private.')),
-        img, h('div.clip-actions', share, save), status)));
+        img, h('div.clip-actions', share, save), status,
+        address && h('details.clip-link',
+          h('summary',t('Поделиться ссылкой', 'Share a link')), shareLink(L, address)))));
   prepare();
   requestAnimationFrame(() => { if (!disposed) node.querySelector('h1').focus({preventScroll:true}); });
   return { node, back, dispose() {

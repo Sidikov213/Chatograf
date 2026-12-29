@@ -10,6 +10,8 @@
 
 **Multiple chats.** Open an account-wide `result.json` or an HTML folder with chat subdirectories. Search by chat name and choose a year to see message counts for that year. “Back to chats” keeps your search, year and page without reloading the archive.
 
+**Send a recap to a phone.** Choose “Save for a friend” → “Link”. Copy it or display the QR code. The recipient can [open all six pages](https://sidikov213.github.io/Chatograf/gift/#r-AeoP1QKbAfD-Ab8enQMFBf4HuASFAjsEADSfAa4C7wLpA-wD6ATXBY0FsQWmBIkF1ASVBbYI5AiTB6EK6SjBGJ0SywuQCQIgAEkBegPNAg) without signing in or importing a chat. Pasted excerpts have “Share a link” below the card for a one-image gift.
+
 ![Cards from the demo chat](docs/img/cards-en.png)
 
 ## What it does
@@ -29,7 +31,7 @@
 
 ## Privacy
 
-Chatograph never requests clipboard access. You paste the text yourself. The field clears after calculation and your device manages its own clipboard. The tab keeps counts including word, speaker and emoji frequencies and a fingerprint for detecting duplicates. Speakers are inferred from formatting and identical names are combined. Dates and message counts appear only when all excerpts have recognised timestamps.
+Chatograph never reads the clipboard. You paste the text yourself. The field clears after calculation and your device manages its own clipboard. The tab keeps counts including word, speaker and emoji frequencies and a fingerprint for detecting duplicates. Speakers are inferred from formatting and identical names are combined. Dates and message counts appear only when all excerpts have recognised timestamps.
 
 One card can include up to 24 excerpts of at most 250,000 characters each, with a combined limit of one million characters. Exact duplicates are rejected. Partially overlapping selections count shared messages twice. If recognised time ranges overlap, you will see a warning. Expand the excerpt list to remove a selection. The recap covers only pasted messages.
 
@@ -45,7 +47,11 @@ You can check this without trusting the author:
 2. Open the page, go offline, then load a chat. It works.
 3. The automated test `e2e/smoke.mjs` runs the whole flow offline and fails if the page makes a single request.
 
-Nothing is stored: close the tab and the data is gone. `localStorage` holds only the chosen language.
+Chatograph does not persist the conversation. Only the language preference goes to `localStorage`.
+
+**Links and QR codes.** Everything after `#` is part of the gift. The browser requests the viewer page without that fragment. A recap includes the year or all-time flag, participant count, active days, streak, hourly message counts, top participant counts by rank, fastest reply figures and totals for words, emoji and photos. An excerpt link includes five totals and up to three frequent emoji with counts. Links always omit names, the chat title and messages.
+
+Anyone with the link or a picture of the QR code can read or change the numbers. Links cannot be revoked and may remain in browser history, a chat or the clipboard. Share only with people you trust.
 
 ## Supported files
 
@@ -79,11 +85,12 @@ npm run e2e          # add -- --video to record the story as well
 npm run e2e:recap    # privacy, year selection, gift and Telegram host simulation
 npm run e2e:paste    # pasted excerpts, PNG and Telegram folder picker
 npm run e2e:picker   # 207 chats, search, year and back navigation
+npm run e2e:links    # link and QR controls, viewing and saving gifts
 ```
 
 ## Deploying
 
-It is a static site made of one file. GitHub Pages, Cloudflare Pages, Netlify, Vercel or any host will do.
+Publish all of `dist/`, including `gift/index.html` for opening shared links. The analyser still works as a standalone `dist/index.html`. Set `CHATOGRAPH_SITE` to the public site address including its base path when building for your own host.
 
 ```bash
 CHATOGRAPH_SITE=example.com CHATOGRAPH_REPO=https://github.com/you/chatograph npm run build

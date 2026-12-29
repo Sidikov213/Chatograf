@@ -32,7 +32,7 @@ const hash = createHash('sha256').update(js).digest('base64');
 const styles = await readAll(['src/styles.css','src/year.css','src/gift.css','src/client/screen.css']);
 const css = (await transform(await fontsCss()+styles,{loader:'css',minify:true})).code;
 const packages = ['@mtcute/core','@mtcute/file-id','@mtcute/tl-runtime','@mtcute/wasm','@mtcute/web','@fuman/io','@fuman/utils','@fuman/net','long'];
-const notices = privateBuild?await readAll(packages.map(p=>'node_modules/'+p+'/LICENSE')):'';
+const notices = await readAll(['licenses/uqr-MIT.txt', ...(privateBuild ? packages.map(p=>'node_modules/'+p+'/LICENSE') : [])]);
 const endpoints = ['pluto','venus','aurora','vesta','flora'].map(dc=>'wss://'+dc+'.web.telegram.org/apiws').join(' ');
 const policy = [
   "default-src 'none'", "script-src 'sha256-"+hash+"'" + (privateBuild?" 'wasm-unsafe-eval'":""),

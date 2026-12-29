@@ -63,6 +63,7 @@ async function check({tg, lang, width, height}) {
   }
   await noOverflow();
   await page.locator('#gift-open').click();
+  await page.locator('#gift-html').click();
   const preview=page.locator('.gift-dialog iframe');
   await preview.waitFor();
   await page.waitForFunction(()=>document.querySelector('.gift-dialog iframe')?.contentDocument?.querySelector('#cover'));
@@ -101,6 +102,7 @@ async function check({tg, lang, width, height}) {
   await page.locator('.gift-dialog').waitFor({state:'detached'});
   await page.locator('#anon').check();
   await page.locator('#gift-open').click();
+  await page.locator('#gift-html').click();
   await preview.waitFor();
   assert.equal(await page.locator('#gift-names').count(),0);
   assert.doesNotMatch((await save(page)).bytes.toString(),privateFields);

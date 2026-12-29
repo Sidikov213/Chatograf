@@ -4,18 +4,9 @@ import { giftHtml } from '../gift/html.js';
 import { buildSlides } from '../story/slides.js';
 import { slidePng } from '../story/export.js';
 
-// Use only the bundled font faces. Never copy page styles or a chat into the saved file.
-function portableFonts() {
-  const sheet = document.querySelector('style[data-chatograph]')?.sheet;
-  if (!sheet) return '';
-  const fonts = ['/* ' + __FONT_LICENSES__ + ' */'];
-  for (const rule of sheet.cssRules) {
-    if (rule.type !== CSSRule.FONT_FACE_RULE) continue;
-    const family = rule.style.getPropertyValue('font-family').replace(/["']/g, '');
-    if (['Unbounded', 'Onest'].includes(family) && rule.style.getPropertyValue('src').includes('data:font/')) fonts.push(rule.cssText);
-  }
-  return fonts.join('\n');
-}
+import { giftFrame, portableFonts } from './gift-frame.js';
+import { encodeGift } from '../gift/link.js';
+import { giftAddress, shareLink } from './share-link.js';
 
 export function giftDialog({ L, stats, year, chat, hideNames, site, inTelegram, onClose }) {
   const t = (ru, en) => L.lang === 'ru' ? ru : en;
@@ -33,24 +24,28 @@ export function giftDialog({ L, stats, year, chat, hideNames, site, inTelegram, 
   const opts = hideNames
     ? h('p.gift-notice', t('Имена и название скрыты в настройках чата.', 'Your dashboard keeps names and the title hidden.'))
     : h('label.gift-opt', check, consent);
-  const htmlTab = btn('gift-html', t('6 экранов · HTML', '6 pages · HTML'), () => select('html'));
-  const pngTab = btn('gift-png', t('Карточка · PNG', 'Card · PNG'), () => select('png'));
+  const code = encodeGift(stats, year);
+  const url = code && giftAddress('r-' + code);
+  const linkTools = url && shareLink(L, url);
+  const linkTab = url && btn('gift-link', t('Ссылка', 'Link'), () => select('link'));
+  const htmlTab = btn('gift-html', 'HTML', () => select('html'));
+  const pngTab = btn('gift-png', 'PNG', () => select('png'));
   const download = btn('gift-save', '', () => deliver(false), '.btn.btn-hot');
   const share = btn('gift-share', [icon(ICONS.share), t('Поделиться', 'Share')], () => deliver(true), '.btn');
   const tip = h('p.gift-tip');
+  const data = h('p.gift-data', t('В файле только статистика. Без сообщений, цитат и ссылок из переписки.', 'Only stats. No messages, quotes or links from the chat.'));
+  const actions = h('div.gift-buttons', download, share);
   const dialog = h('dialog.gift-dialog', { 'aria-labelledby': 'gift-heading' },
     h('div.gift-grid',
       h('div.gift-preview', frame, image),
       h('div.gift-options',
         h('div.gift-heading', h('h2', { id: 'gift-heading' }, t('Итоги для друга', 'Recap for a friend')), close),
-        h('div.gift-switch', { role: 'group', 'aria-label': t('Формат', 'Format') }, htmlTab, pngTab),
-        tip, opts,
-        h('p.gift-data', t('В файле только статистика. Без сообщений, цитат и ссылок из переписки.', 'Only stats. No messages, quotes or links from the chat.')),
-        h('div.gift-buttons', download, share), status
+        h('div.gift-switch', { role: 'group', 'aria-label': t('Формат', 'Format') }, linkTab, htmlTab, pngTab),
+        tip, opts, data, actions, status, linkTools
       )
     )
   );
-  let mode = 'html', html, png, version = 0, imageUrl;
+  let mode = url ? 'link' : 'html', html, png, version = 0, imageUrl;
   function refreshActions() {
     download.disabled = mode === 'png' && !png;
     download.replaceChildren(icon(ICONS.download), t('Скачать ', 'Save ') + mode.toUpperCase());
@@ -76,15 +71,27 @@ export function giftDialog({ L, stats, year, chat, hideNames, site, inTelegram, 
   }
   function select(next) {
     mode = next;
+    // A named local file is independent of the always-anonymous link. Reset
+    // opt-in before showing the link, so its preview can never show names.
+    if (mode === 'link' && check.checked) {
+      check.checked = false;
+      rebuild();
+      return;
+    }
+    for (const el of [tip, opts, data, actions, status]) el.hidden = mode === 'link';
+    if (linkTools) {
+      linkTools.hidden = mode !== 'link';
+      linkTab.setAttribute('aria-pressed',String(mode === 'link'));
+    }
     consent.textContent = mode === 'html' ? t('Добавить имена и название чата', 'Include names and the chat title')
       : t('Добавить название чата', 'Include the chat title');
     status.textContent = '';
-    frame.hidden = mode !== 'html';
+    frame.hidden = mode === 'png';
     image.hidden = mode !== 'png' || !imageUrl;
     htmlTab.setAttribute('aria-pressed', String(mode === 'html'));
     pngTab.setAttribute('aria-pressed', String(mode === 'png'));
     tip.textContent = mode === 'html'
-      ? t('Отправьте файл как документ. Друг сможет открыть его в браузере без интернета.', 'Send the file as a document. It opens offline in a browser.')
+      ? t('Шесть экранов в одном файле. Друг сможет открыть его в браузере без интернета.', 'Six pages in one file. It opens offline in a browser.')
       : t('Одна вертикальная карточка для чата или сторис. Размер 1080 × 1920.', 'A single 1080 × 1920 card for messages or stories.');
     refreshActions();
     if (mode === 'png' && !png) makeImage();
@@ -116,30 +123,7 @@ export function giftDialog({ L, stats, year, chat, hideNames, site, inTelegram, 
     const names = check.checked ? idx => chat.participants[idx].name : null;
     const doc = giftHtml({stats, L, year, names, title: names ? chat.title : null, fonts});
     html = new Blob([doc], {type:'text/html'});
-    // Keep fragment navigation in the downloaded file. In the preview, scrolling
-    // instead of following a fragment leaves the host Back button in control.
-    // Scripts, popups, forms and parent navigation remain disabled.
-    const preview = h('iframe', {
-      title: t('Предпросмотр HTML', 'HTML preview'), sandbox: 'allow-same-origin',
-      referrerpolicy: 'no-referrer', srcdoc: doc,
-    });
-    preview.addEventListener('load', () => {
-      const inner = preview.contentDocument;
-      if (!inner) return;
-      inner.addEventListener('click', event => {
-        const link = event.target.closest('a[href^="#"]');
-        if (!link) return;
-        event.preventDefault();
-        const section = inner.getElementById(link.hash.slice(1));
-        if (section) {
-          section.focus({preventScroll:true});
-          inner.defaultView.scrollTo({top:section.offsetTop});
-        }
-      });
-      inner.addEventListener('keydown', e => {
-        if (e.key === 'Escape') { e.preventDefault(); onClose(); }
-      });
-    });
+    const preview = giftFrame(doc, t('Предпросмотр итогов', 'Recap preview'), onClose);
     frame.replaceWith(preview);
     frame = preview;
     image.removeAttribute('src');

@@ -76,11 +76,14 @@ async function main() {
     __REPO__: JSON.stringify(repo),
     __FONT_LICENSES__: JSON.stringify(fontLicenses.join('\n').replace(/\r\n/g, '\n')),
   });
-  const [jsStandalone, jsArtifact, jsTelegram] = await Promise.all([
+  const [jsStandalone, jsArtifact, jsTelegram, jsViewer] = await Promise.all([
     bundleJs(r('src', 'start.js'), define(true)),
     bundleJs(r('src', 'start.js'), define(false)),
     bundleJs(r('src', 'telegram.js'), define(true)),
+    bundleJs(r('src', 'gift', 'viewer.js'), define(true)),
   ]);
+  const viewerStyle = (await transform(await readFile(r('src', 'gift', 'viewer.css'), 'utf8'), {loader:'css',minify:true})).code;
+  const qrNotice = '<!--\n' + (await readFile(r('licenses', 'uqr-MIT.txt'), 'utf8')).replaceAll('--', '—') + '\n-->\n';
   const tgStyle = (await transform(await readFile(r('src', 'telegram.css'), 'utf8'), {loader:'css', minify:true})).code;
   const notices = await Promise.all(['@tma.js/bridge/LICENSE', 'error-kid/LICENSE', 'valibot/LICENSE.md'].map(name => readFile(r('node_modules', name), 'utf8')));
 
@@ -90,7 +93,9 @@ async function main() {
   const shell = '<div id="app"></div>';
 
   // The hash pins the one script the page may run; nothing may connect anywhere.
-  const page = (script, extraStyle = '') => {
+  const page = (script, extraStyle = '', reader = false) => {
+    const heading = reader ? 'Чатограф — итоги для друга' : title + ' — итоги года вашего чата';
+    const desc = reader ? 'Вам отправили итоги чата. Откройте подарок в браузере.' : descRu;
     const hash = createHash('sha256').update(script).digest('base64');
     const csp = [
       "default-src 'none'",
@@ -108,26 +113,29 @@ async function main() {
       `<!doctype html>\n<html lang="ru">\n<head>\n<meta charset="utf-8">\n` +
       `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n` +
       `<meta http-equiv="Content-Security-Policy" content="${csp}">\n` +
-      `<title>${title} — итоги года вашего чата</title>\n` +
-      `<meta name="description" content="${descRu} ${descEn}">\n` +
-      `<meta property="og:title" content="${title} — итоги года вашего чата">\n` +
-      `<meta property="og:description" content="${descRu}">\n` +
+      `<title>${heading}</title>\n` +
+      (reader ? '<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">\n' : '') +
+      `<meta name="description" content="${desc} ${reader ? '' : descEn}">\n` +
+      `<meta property="og:title" content="${heading}">\n` +
+      `<meta property="og:description" content="${desc}">\n` +
       `<meta property="og:type" content="website">\n` +
       (site ? `<meta property="og:image" content="https://${site.replace(/\/$/, '')}/og.png">\n<meta name="twitter:card" content="summary_large_image">\n` : '') +
       `<meta name="theme-color" content="#2B2BE8">\n` +
       `<link rel="icon" href="${ICON}">\n` +
-      `<style data-chatograph>${css}${extraStyle}</style>\n</head>\n<body>\n${shell}\n<script>${script}</script>\n</body>\n</html>\n`
+      `<style data-chatograph>${css}${extraStyle}</style>\n</head>\n<body${reader ? ' class="reader"' : ''}>\n${shell}\n<script>${script}</script>\n</body>\n</html>\n`
     );
   };
-  const standalone = page(jsStandalone);
-  const telegram = page(jsTelegram, tgStyle) + '<!--\n' + notices.join('\n').replaceAll('--', '—') + '\n-->\n';
+  const standalone = page(jsStandalone) + qrNotice;
+  const telegram = page(jsTelegram, tgStyle) + qrNotice + '<!--\n' + notices.join('\n').replaceAll('--', '—') + '\n-->\n';
 
   // An Artifact is wrapped in its own document skeleton, so no <html>/<head>/<body> here.
   const artifact =
     `<title>${title}</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n` +
-    `<style data-chatograph>${css}</style>\n${shell}\n<script>${jsArtifact}</script>\n`;
+    `<style data-chatograph>${css}</style>\n${shell}\n<script>${jsArtifact}</script>\n` + qrNotice;
 
   await mkdir(r('dist', 'telegram'), { recursive: true });
+  await mkdir(r('dist', 'gift'), { recursive: true });
+  await writeFile(r('dist', 'gift', 'index.html'), page(jsViewer, viewerStyle, true));
   await writeFile(r('dist', 'telegram', 'index.html'), telegram);
   await writeFile(r('dist', 'index.html'), standalone);
   await writeFile(r('dist', 'artifact.html'), artifact);
