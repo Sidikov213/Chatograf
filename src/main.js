@@ -15,6 +15,7 @@ import { h, nextFrame } from './ui/dom.js';
 import { renderLanding, topBar, dropReader } from './ui/landing.js';
 import { renderDashboard } from './ui/dashboard.js';
 import { renderSnippet } from './ui/snippet.js';
+import { renderPicker } from './ui/picker.js';
 import { siteLabel, saveBlob, store, STANDALONE } from './ui/platform.js';
 
 const root = document.getElementById('app');
@@ -29,6 +30,7 @@ const state = {
   loadingText: '',
   errors: [],
   chats: [],
+  menu: {},
   chat: null,
   isDemo: false,
   years: [],
@@ -80,14 +82,15 @@ function app() {
     loadFiles,
     preferPaste: state.preferPaste,
     openFull: () => { state.preferPaste = false; reset(); },
-    openSnippet: (summary) => {
-      state.snippet = summary;
+    openSnippet: (collection) => {
+      if (!state.snippet) clearData();
+      state.snippet = collection;
       state.preferPaste = true;
       state.errors = [];
       setHash('snippet');
     },
     openDemo,
-    openSample: () => openChat(demoChat(state.lang), true, true),
+    openSample: () => openChat(demoChat(state.lang), true, {sample:true}),
     openDemoStory: () => setHash('demo'),
     // dashboard
     chat,
@@ -96,6 +99,7 @@ function app() {
     years: state.years,
     anon: state.anon,
     isDemo: state.isDemo,
+    backToChats: state.chats.length > 1 ? () => backTo('picker') : null,
     host,
     title: chat ? titleOf(chat, state.anon) : '',
     nameOf: chat && stats ? namer(chat, stats, state.anon) : null,
@@ -114,7 +118,6 @@ function render() {
   const scroll = state.screen === 'dashboard' && view && view.kind === 'dashboard' ? window.scrollY : 0;
   if (view && view.dispose) view.dispose();
   const a = app();
-  const L = state.L;
   if (state.screen === 'snippet' && state.snippet) {
     view = renderSnippet(a, state.snippet, site);
   } else if (state.screen === 'dashboard' && state.stats) {
@@ -123,19 +126,7 @@ function render() {
   } else if (state.screen === 'loading') {
     view = { node: h('div', topBar(a, reset), h('main.wrap.center', { role: 'status' }, h('div.spinner'), h('p', state.loadingText))) };
   } else if (state.screen === 'picker') {
-    view = {
-      node: h(
-        'div',
-        topBar(a, reset),
-        h(
-          'main.wrap.center',
-          h('h1.h2', L.t('picker.title')),
-          h('p.sub', L.t('picker.sub')),
-          h('div.picker', state.chats.slice(0, 200).map((c) => h('button', { type: 'button', onclick: () => openChat(c, false) }, h('b', c.title), h('span', `${L.t('chatType.' + c.type)} · ${L.count('message', c.messages.length)}`)))),
-          h('button.btn', { type: 'button', onclick: reset }, L.t('errors.retry'))
-        )
-      ),
-    };
+    view = renderPicker(a, state.chats, state.menu, (chat, year) => openChat(chat, false, {year}));
   } else {
     view = renderLanding(a);
     view.kind = 'landing';
@@ -173,13 +164,13 @@ async function loading(text) {
 }
 
 async function loadFiles(files) {
-  state.snippet = null;
+  clearData();
   state.preferPaste = null;
   state.errors = [];
   await loading(state.L.t('loading.reading'));
   let result;
   try {
-    result = await loadInputs(files.map((f) => ({ name: f.name, blob: f })));
+    result = await loadInputs(files.map(f => f.blob ? f : {name:f.name, blob:f}));
   } catch (err) {
     result = { chats: [], errors: [{ name: files[0] ? files[0].name : '', code: 'unknown', detail: String(err && err.message) }] };
   }
@@ -192,20 +183,20 @@ async function loadFiles(files) {
   }
   if (result.chats.length > 1) {
     state.chats = result.chats;
-    state.screen = 'picker';
-    render();
+    setHash('picker');
     return;
   }
   await openChat(result.chats[0], false);
 }
 
-async function openChat(chat, isDemo, sample = false) {
+async function openChat(chat, isDemo, {sample = false, year} = {}) {
+  if (isDemo) clearData();
   if (!isDemo && chat.messages.length > 40000) await loading(state.L.t('loading.counting'));
   state.chat = chat;
   state.isDemo = isDemo;
-  state.anon = false;
+  if (!state.chats.length) state.anon = false;
   state.years = yearCounts(chat);
-  state.range = defaultRange(chat);
+  state.range = year === undefined ? defaultRange(chat) : { year, ...yearRange(year) };
   state.stats = analyze(chat, state.range);
   state.screen = 'dashboard';
   if (sample) {
@@ -234,6 +225,18 @@ function setAnon(value) {
   render();
 }
 
+function clearData() {
+  clearTextCache();
+  state.snippet = null;
+  state.chat = null;
+  state.stats = null;
+  state.chats = [];
+  state.menu = {};
+  state.years = [];
+  state.isDemo = false;
+  state.anon = false;
+}
+
 function reset() {
   if (annualReport) {
     history.replaceState(null,'',location.href.split('#')[0]);
@@ -244,13 +247,8 @@ function reset() {
     history.replaceState(null, '', location.pathname + location.search);
   }
   closeGift();
-  state.snippet = null;
-  state.chat = null;
-  state.stats = null;
-  state.chats = [];
+  clearData();
   state.errors = [];
-  state.isDemo = false;
-  state.anon = false;
   state.screen = 'landing';
   if (currentHash()) setHash('');
   else render();
@@ -267,11 +265,11 @@ function setHash(name) {
 }
 
 /**
- * The viewer closed the player with its own button: step out of #story so that
- * Back does not reopen it. On our own page that is a plain history step; inside
- * a host frame we replace the entry instead of traversing history we do not own.
+ * The player, gift and chat each have a Back button. A plain history step
+ * avoids reopening the same view. An embedded artifact uses replacement
+ * instead of traversing the host's own history.
  */
-function leavePlayer(to) {
+function backTo(to) {
   if (STANDALONE && window.history.length > 1) window.history.back();
   else window.location.replace('#' + to);
 }
@@ -303,12 +301,18 @@ function route() {
   state.snippet = null;
   const hasChat = Boolean(state.chat && state.stats);
   if (hash !== 'gift') closeGift();
+  if (hash === 'picker' && state.chats.length > 1) {
+    closePlayer();
+    state.screen = 'picker';
+    render();
+    return;
+  }
   if (hash === 'gift' && hasChat && state.stats.totals.messages) {
     closePlayer();
     gift ??= giftDialog({
       L: state.L, stats: state.stats, year: state.range.year,
       chat: state.chat, hideNames: state.anon,
-      inTelegram: !!host, site, onClose: () => leavePlayer('chat'),
+      inTelegram: !!host, site, onClose: () => backTo('chat'),
     });
     host?.backVisible(true);
     return;
@@ -332,7 +336,7 @@ function route() {
         },
         onClose: () => {
           player = null;
-          if (currentHash() === 'story') leavePlayer('chat');
+          if (currentHash() === 'story') backTo('chat');
         },
         fileStem: 'chatograph' + (state.range.year ? '-' + state.range.year : ''),
       });
@@ -358,7 +362,7 @@ function route() {
         onAnon: (v) => (anon = v),
         onClose: () => {
           player = null;
-          if (currentHash() === 'demo') leavePlayer(hasChat ? 'chat' : '');
+          if (currentHash() === 'demo') backTo(hasChat ? 'chat' : '');
         },
       });
     }
@@ -376,7 +380,9 @@ function route() {
     window.location.hash = '';
     return;
   }
-  if (state.screen === 'dashboard' || (state.screen !== 'loading' && state.screen !== 'picker')) {
+  if (state.screen !== 'loading') {
+    // Browser Forward can still restore an archive. An explicit reset or a
+    // new import clears it. Clipboard results are discarded on leaving them.
     state.screen = 'landing';
     render();
   }
@@ -409,9 +415,10 @@ export function boot(telegram = null) {
   render();
   window.addEventListener('hashchange', route);
   host?.onBack(() => {
-    if (gift) leavePlayer('chat');
+    if (gift) backTo('chat');
     else if (player) player.close();
-    else if (['dashboard','picker','snippet'].includes(state.screen)) reset();
+    else if (state.screen === 'dashboard' && state.chats.length > 1) backTo('picker');
+    else if (['dashboard','picker','snippet'].includes(state.screen) && !view?.back?.()) reset();
   });
   host?.ready();
 

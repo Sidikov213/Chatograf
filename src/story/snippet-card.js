@@ -56,10 +56,16 @@ export function snippetCard(L, stats, site) {
   c.fillRect(0, 0, W, canvas.height);
 
   const ru = L.lang === 'ru';
-  const title = ru ? ['Фрагмент', 'чата'] : ['Chat', 'excerpt'];
-  fit(c, ru ? title[0] : title[1], 'display', 850, 106, 548);
-  label(c, title[0], 60, 178, white);
-  label(c, title[1], 60, 288, white);
+  const multi = stats.fragments > 1;
+  const title = multi ? (ru ? ['Наши', 'моменты'] : ['Our', 'highlights'])
+    : (ru ? ['Фрагмент', 'чата'] : ['Chat', 'excerpt']);
+  fit(c, ru && !multi ? title[0] : title[1], 'display', 850, 106, 548);
+  label(c, title[0], 60, multi ? 142 : 178, white);
+  label(c, title[1], 60, multi ? 236 : 288, white);
+  if (multi) {
+    setFont(c, 'text', 650, 46);
+    label(c, L.count('fragment', stats.fragments), 64, 322, sun);
+  }
   characters(c);
 
   const top = stats.topEmoji.filter(({ label }) => label && findEmoji(label)[0] === label).slice(0, 3);

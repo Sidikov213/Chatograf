@@ -17,6 +17,7 @@
     "e2e": "node e2e/smoke.mjs",
     "e2e:recap": "node e2e/recap.mjs",
     "e2e:paste": "node e2e/paste.mjs",
+    "e2e:picker": "node e2e/picker.mjs",
     "telegram:setup": "node tools/telegram-setup.mjs",
     "telegram:art": "node tools/telegram-art.mjs",
     "serve": "node tools/serve.mjs",

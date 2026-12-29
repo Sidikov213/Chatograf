@@ -1,4 +1,6 @@
 /* Keep the selected period and the gift preview beside the numbers they affect. */
+#back-to-chats { margin-top: 16px; }
+#back-to-chats + .recap-controls { margin-top: 12px; }
 .recap-controls {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

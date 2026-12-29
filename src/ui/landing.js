@@ -4,7 +4,7 @@ import { h, fill, icon, ICONS, logoSvg } from './dom.js';
 import { renderSlide, FINAL } from '../story/slides.js';
 import { STANDALONE, REPO, reducedMotion, siteLabel } from './platform.js';
 import { coverArt } from '../gift/art.js';
-import { analyzeSnippet, MAX_PASTE } from '../core/snippet.js';
+import { pasteEditor } from './paste.js';
 
 /** Logo, language switch and (when configured) a link to the source. */
 export function topBar(app, onHome) {
@@ -25,6 +25,7 @@ const STRIPES = ['#2b2be8', '#ff5a36', '#12c29b', '#ffd43a'];
 // Folders that hold media in an export: never worth walking into.
 const SKIP_DIRS = /^(photos|video_files|voice_messages|round_video_messages|stickers|files|images|css|js|profile_pictures|stories|__MACOSX)$/i;
 const CHAT_FILE = /^(result\.json|messages\d*\.html|message_\d+\.json|[^/]*\.txt|[^/]*\.zip)$/i;
+const TELEGRAM_PAGE = /^messages\d*\.html$/i;
 
 /**
  * Files from a drop. People drag the whole export folder ("ChatExport_2026-11-29"),
@@ -37,21 +38,25 @@ export function dropReader(dataTransfer) {
   if (!entries.some((e) => e && e.isDirectory)) return () => Promise.resolve(plain);
   return async () => {
     const out = [];
-    const walk = async (entry, depth) => {
-      if (out.length >= 500) return;
+    let nextDirectory = 0;
+    const walk = async (entry, depth, group) => {
       if (entry.isFile) {
-        if (CHAT_FILE.test(entry.name)) out.push(await new Promise((resolve, reject) => entry.file(resolve, reject)));
+        if (!CHAT_FILE.test(entry.name)) return;
+        if (out.length >= 500 && !TELEGRAM_PAGE.test(entry.name) && !/^result\.json$/i.test(entry.name)) return;
+        const blob = await new Promise((resolve, reject) => entry.file(resolve, reject));
+        out.push({name:blob.name, blob, group});
         return;
       }
       if (!entry.isDirectory || depth > 5 || SKIP_DIRS.test(entry.name)) return;
+      const directory = String(++nextDirectory);
       const reader = entry.createReader();
       for (;;) {
         const batch = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
         if (!batch.length) break;
-        for (const child of batch) await walk(child, depth + 1);
+        for (const child of batch) await walk(child, depth + 1, directory);
       }
     };
-    for (const entry of entries) if (entry) await walk(entry, 0).catch(() => {});
+    for (const entry of entries) if (entry) await walk(entry, 0, '').catch(() => {});
     return out.length ? out : plain;
   };
 }
@@ -69,18 +74,22 @@ export function renderLanding(app) {
     input.value = '';
   });
   const phoneLayout = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
-  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const fileTitle = phoneLayout
     ? text('Выберите сохранённый экспорт', 'Choose a saved export')
     : text('Перетащите файл или папку чата', 'Drop a chat file or folder here');
   const dropTitle = h('div.drop-title', fileTitle);
   const folder = h('input.sr-only', {type:'file', id:'chat-folder', webkitdirectory:true, multiple:true});
   folder.addEventListener('change', () => {
-    const files = [...folder.files].filter(file => /^(?:result\.json|messages\d*\.html)$/i.test(file.name)
-      && file.webkitRelativePath.split('/').length === 2);
+    // Accept a single export directory or an account's chats/chat_XX/ tree.
+    // Ignore attachments, even ones that happen to be named messages.html.
+    const files = [...folder.files].filter(file => {
+      const path = file.webkitRelativePath.split('/').slice(1, -1).join('/');
+      if (!path) return /^result\.json$/i.test(file.name) || TELEGRAM_PAGE.test(file.name);
+      return /^(?:(?:left_)?chats\/)?chat_\d+$/i.test(path) && TELEGRAM_PAGE.test(file.name);
+    });
     folder.value = '';
     if (files.length) app.loadFiles(files);
-    else folderHint.textContent = text('В этой папке нет result.json или messages.html. Выберите папку экспорта одного чата.', 'No result.json or messages.html found. Choose the export folder for a single chat.');
+    else folderHint.textContent = text('Здесь нет result.json или messages.html. Выберите папку экспорта Telegram.', 'No result.json or messages.html found. Choose your Telegram export folder.');
   });
   const folderHint = h('p.sub', {role:'status'});
   const help = () => howSection.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
@@ -90,46 +99,15 @@ export function renderLanding(app) {
       !phoneLayout && 'webkitdirectory' in folder && [folder, h('label.btn', {for:'chat-folder'}, text('Папка Telegram', 'Telegram folder'))]),
     folderHint,
     h('div.drop-formats', T('landing.dropFormats')),
+    h('p.sub', text('В файле несколько чатов? После загрузки выберите чат и год.', 'More than one chat in your file? Choose a chat and year after opening it.')),
     h('button.link-btn.drop-how', {type:'button', onclick:help}, T('landing.howLink')),
     h('p.sub', phoneLayout ? text('В Telegram экспорт доступен на компьютере. Откройте Чатограф там же, чтобы не переносить файлы на телефон.',
       'Telegram exports are available on desktop. Open Chatograph there to skip transferring the files.')
       : text('В Telegram Desktop откройте чат → ⋮ → «Экспорт истории чата». Отключите медиа. Подойдут HTML и JSON.',
         'In Telegram Desktop open your chat → ⋮ → Export chat history. Deselect media. HTML and JSON both work.')));
 
-  const field = h('textarea', {
-    id:'paste-text', rows:3, autocomplete:'off', autocorrect:'off', autocapitalize:'off', spellcheck:'false',
-    'aria-label': text('Сообщения из чата','Messages from a chat'),
-    placeholder: phoneLayout ? text('Зажмите здесь и выберите «Вставить»', 'Touch and hold here, then tap Paste') : text('Вставьте сообщения сюда', 'Paste messages here'),
-  });
-  const hint = h('p.clip-error', {role:'alert'});
-  const clear = h('button.link-btn', {type:'button', hidden:true, onclick:()=>{field.value=''; update(); field.focus();}}, text('Очистить','Clear'));
-  const run = h('button.btn.btn-hot', {id:'paste-run', type:'button', disabled:true, onclick:()=>{
-    const result = analyzeSnippet(field.value);
-    if (!result) {
-      hint.textContent = text('Вставьте текст сообщений или эмодзи.', 'Paste some message text or emoji.');
-      return;
-    }
-    field.value = '';
-    update();
-    app.openSnippet(result);
-  }}, text('Показать итоги', 'See my recap'), icon(ICONS.next));
-  function update() {
-    const tooBig = field.value.length > MAX_PASTE;
-    clear.hidden = !field.value;
-    hint.textContent = tooBig ? text('Скопируйте меньше сообщений или выберите файл во вкладке «Весь чат».',
-      'Copy fewer messages or choose a file under Full chat.') : '';
-    run.disabled = tooBig || !field.value.trim();
-  }
-  field.addEventListener('input',update);
-  const pastePanel = h('div.import-panel', {id:'import-paste'},
-    h('div.paste-label', h('label', {for:'paste-text'}, text('Фрагмент чата','Chat excerpt')), clear),
-    h('p.sub', ios
-      ? text('Выделите сообщения в Telegram → «Поделиться» → «Скопировать». Вернитесь сюда и вставьте текст.',
-        'Select messages in Telegram → Share → Copy. Come back here and paste the text.')
-      : text('Выделите сообщения в чате, нажмите «Копировать» и вставьте их сюда.',
-        'Select messages in a chat, copy them and paste them here.')),
-    field, hint, run,
-    h('p.sub', text('Текст остаётся на устройстве.', 'Your text stays on this device.')));
+  const editor = pasteEditor(app);
+  const pastePanel = editor.node;
   const pasteTab = h('button', { type:'button', id:'paste-mode', 'aria-controls':'import-paste', onclick:()=>mode(true) }, text('Без файла','Paste text'));
   const fileTab = h('button', { type:'button', id:'file-mode', 'aria-controls':'import-files', onclick:()=>mode(false) }, text('Весь чат','Full chat'));
   function mode(paste) {
@@ -180,19 +158,17 @@ export function renderLanding(app) {
     if (files.length) {
       e.preventDefault();
       app.loadFiles(files);
-    } else if (e.target !== field && e.clipboardData && !e.defaultPrevented) {
+    } else if (e.target !== editor.field && e.clipboardData && !e.defaultPrevented) {
       const pasted = e.clipboardData.getData('text/plain');
       if (!pasted.trim()) return;
       e.preventDefault();
       mode(true);
-      field.value = pasted;
-      update();
-      field.focus();
+      editor.set(pasted);
     }
   };
   window.addEventListener('paste', onPaste);
   disposers.push(() => window.removeEventListener('paste', onPaste));
-  disposers.push(() => { field.value = ''; });
+  disposers.push(editor.dispose);
   for (const [type, fn] of [['dragenter', onEnter], ['dragover', onOver], ['dragleave', onLeave], ['drop', onDrop]]) {
     window.addEventListener(type, fn);
     disposers.push(() => window.removeEventListener(type, fn));
@@ -285,8 +261,8 @@ export function renderLanding(app) {
       'div.hero-copy',
       h('p.eyebrow', app.host ? text('Итоги переписки', 'Chat recap') : T('landing.eyebrow')),
       h('h1', app.host ? text('Ваш чат в цифрах', 'Your chat in numbers') : T('landing.h1')),
-      h('p.lead', text('Вставьте несколько сообщений или выберите файл за весь год.',
-        'Paste a few messages or choose an export for your year in review.')),
+      h('p.lead', text('Соберите открытку из фрагментов чата или откройте файл с перепиской за год.',
+        'Turn chat excerpts into a card or choose an export for a full year in review.')),
       errors,
       app.host?.previewYear && h('button.btn.btn-hot', {type:'button',id:'year-preview',onclick:app.host.previewYear},
         text('Выбор чата · демо', 'Chat picker · demo'),icon(ICONS.next)),

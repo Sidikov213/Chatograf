@@ -86,7 +86,10 @@ export function renderDashboard(app) {
     )
   );
 
-  const banner = app.isDemo ? h('div.banner', h('span', T('dash.demoBanner')), h('button.btn.btn-sm', { type: 'button', onclick: () => app.reset() }, T('dash.demoCta'))) : null;
+  const banner = app.isDemo
+    ? h('div.banner', h('span', T('dash.demoBanner')), h('button.btn.btn-sm', { type: 'button', onclick: () => app.reset() }, T('dash.demoCta')))
+    : app.backToChats && h('button.btn.btn-sm', { id:'back-to-chats', type:'button', onclick:app.backToChats },
+      icon(ICONS.back), T('picker.back'));
 
   if (!S.totals.messages) {
     return {
@@ -344,7 +347,7 @@ export function renderDashboard(app) {
     h('div.panel', tableBox, h('div.table-actions', h('button.btn.btn-sm', { type: 'button', onclick: () => app.exportCsv() }, icon(ICONS.download), T('dash.exportCsv')), h('button.btn.btn-sm', { type: 'button', onclick: () => app.exportJson() }, icon(ICONS.download), T('dash.exportJson'))))
   );
 
-  const end = h('section.dsec.cta-end', watch(), h('button.btn', { type: 'button', onclick: () => app.reset() }, icon(ICONS.back), T('dash.back')));
+  const end = h('section.dsec.cta-end', watch(), h('button.btn', { type: 'button', onclick: app.backToChats || app.reset }, icon(ICONS.back), T(app.backToChats ? 'picker.back' : 'dash.back')));
 
   // On a phone the bar scrolls away, so the main action stays within reach at the bottom.
   const fab = h('div.fab', watch());

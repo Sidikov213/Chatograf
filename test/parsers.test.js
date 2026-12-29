@@ -362,6 +362,16 @@ test('load: html pages of two chats stay two chats; an index page is ignored', a
   assert.deepEqual(alone.errors.map((e) => e.code), ['not_telegram_html']);
 });
 
+test('load: same-title Telegram conversations in different directories stay separate', async () => {
+  const demo = demoChat('ru');
+  const files = (from, length, group) =>
+    toTelegramHtmlPages({...demo, messages:demo.messages.slice(from, from + length)}, 10)
+      .map(({name,text}) => ({ name, blob:new Blob([text]), group }));
+  const r = await loadInputs([...files(0, 29, '1'), ...files(50, 18, '2')].reverse());
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.chats.map(c => [c.title, c.messages.length]), [[demo.title, 29], [demo.title, 18]]);
+});
+
 // ------------------------------------------------------------ regressions ---
 
 test('whatsapp: Russian iPhone placeholders are media, not system lines', () => {

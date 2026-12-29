@@ -4,9 +4,11 @@
 
 [Open in Telegram](https://t.me/ChatografBot?startapp) · [Website](https://sidikov213.github.io/Chatograf/) · [Русская версия](README.md)
 
-**On your phone.** Select messages, copy them, choose “Paste text” and tap “See my recap”. On iPhone, Copy may be under Share. See word and emoji totals plus speaker counts if the copied text includes names. Only totals and emoji appear on the PNG.
+**On your phone.** Select messages, copy them, choose “Paste text” and tap “See my recap”. On iPhone, Copy may be under Share. Tap “Add excerpt” to include another moment from the same chat. See word and emoji totals plus speaker counts if the copied text includes names. Only totals and emoji appear on the PNG.
 
 **Full year.** Open a chat in Telegram Desktop → ⋮ → Export chat history. Deselect media and export as HTML or JSON. Drop the chat folder on the website or choose “Full chat” → “Telegram folder”. The files stay on your computer.
+
+**Multiple chats.** Open an account-wide `result.json` or an HTML folder with chat subdirectories. Search by chat name and choose a year to see message counts for that year. “Back to chats” keeps your search, year and page without reloading the archive.
 
 ![Cards from the demo chat](docs/img/cards-en.png)
 
@@ -27,13 +29,15 @@
 
 ## Privacy
 
-Chatograph never requests clipboard access. You paste the text yourself. The field clears after calculation and your device manages its own clipboard. Speakers are inferred from formatting and identical names are combined. Dates and message counts appear only for recognised transcripts with timestamps. The laughter count includes words like “haha” and individual laughing emoji.
+Chatograph never requests clipboard access. You paste the text yourself. The field clears after calculation and your device manages its own clipboard. The tab keeps counts including word, speaker and emoji frequencies and a fingerprint for detecting duplicates. Speakers are inferred from formatting and identical names are combined. Dates and message counts appear only when all excerpts have recognised timestamps.
+
+One card can include up to 24 excerpts of at most 250,000 characters each, with a combined limit of one million characters. Exact duplicates are rejected. Partially overlapping selections count shared messages twice. If recognised time ranges overlap, you will see a warning. Expand the excerpt list to remove a selection. The recap covers only pasted messages.
 
 The gift omits names and the title by default. You can explicitly include them when dashboard anonymity is off. Only selected aggregate statistics are included. No raw messages, quotes, frequent words, URLs from the conversation or user identifiers are embedded. Review the preview before sharing. Other exports have different contents.
 
 In Telegram, select the export in the Mini App. Never send it to the bot. If a WebView blocks downloads, use the PNG option or open the site in a regular browser and select the file again.
 
-There is no server. The page is a single HTML file (about 400 KB including fonts) that reads your file through the File API and keeps everything in the tab's memory.
+Processing runs locally. The page is a single HTML file (about 500 KB including fonts) that reads your file through the File API and keeps everything in the tab's memory.
 
 You can check this without trusting the author:
 
@@ -74,6 +78,7 @@ npx playwright install chromium
 npm run e2e          # add -- --video to record the story as well
 npm run e2e:recap    # privacy, year selection, gift and Telegram host simulation
 npm run e2e:paste    # pasted excerpts, PNG and Telegram folder picker
+npm run e2e:picker   # 207 chats, search, year and back navigation
 ```
 
 ## Deploying

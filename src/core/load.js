@@ -11,7 +11,7 @@ const baseName = (p) => p.replace(/^.*[\\/]/, '');
 const dirName = (p) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 
 /**
- * @param {Array<{name: string, blob: Blob}>} inputs files the user picked or dropped
+ * @param {Array<{name: string, blob: Blob, group?: string}>} inputs files the user picked or dropped
  * @returns {Promise<{chats: import('./model.js').Chat[], errors: Array<{name: string, code: string, detail: string}>}>}
  */
 export async function loadInputs(inputs) {
@@ -48,7 +48,7 @@ export async function loadInputs(inputs) {
     }
     if (isTelegramHtml(text)) {
       // Pages of one chat share a header; two chats dropped together must not merge.
-      const key = group + '|' + htmlChatTitle(text);
+      const key = JSON.stringify([group, htmlChatTitle(text)]);
       if (!htmlPages.has(key)) htmlPages.set(key, []);
       htmlPages.get(key).push({ name, text });
       return;
@@ -86,7 +86,10 @@ export async function loadInputs(inputs) {
         }
         if (!ok) throw new ParseError('zip_nothing');
       } else {
-        takeText(name, await blob.text(), '');
+        // A dropped folder has an opaque directory number. The file picker
+        // instead supplies a relative path, which stays in this local index.
+        const group = input.group ?? dirName(blob.webkitRelativePath || '');
+        takeText(name, await blob.text(), group);
       }
     } catch (err) {
       fail(name, err);

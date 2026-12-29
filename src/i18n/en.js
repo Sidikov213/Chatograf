@@ -21,6 +21,7 @@ export default {
   units: {
     message: f('message', 'messages'),
     word: f('word', 'words'),
+    fragment: f('excerpt', 'excerpts'),
     questionMark: f('question mark', 'question marks'),
     laugh: f('laugh', 'laughs'),
     day: f('day', 'days'),
@@ -110,7 +111,7 @@ export default {
     title: 'Questions',
     items: [
       { q: 'Will anyone see my messages?', a: 'Chatograph processes files and pasted text on your device. It never sends them to the bot or saves them in browser storage. Your device manages the clipboard.' },
-      { q: 'Can I try it on my phone without an export?', a: 'Select messages in a chat and copy them. On iPhone, you may find Copy under Share. Choose “Paste text” and paste the selection. If names or dates are missing, you will see only the available stats.' },
+      { q: 'Can I try it on my phone without an export?', a: 'Copy messages from a chat. On iPhone, you may find Copy under Share. Choose “Paste text”, paste your selection, then tap “See my recap”. You can add more excerpts from the same chat on the next screen. Totals cover only the selected messages.' },
       { q: 'Which files work?', a: 'Telegram: result.json for one chat or a whole account, and the HTML export. WhatsApp: .txt and .zip from Android and iPhone. Instagram and Messenger: message_1.json files.' },
       { q: 'My chat has hundreds of thousands of messages. Will it cope?', a: 'Yes, a chat that size takes a few seconds. Export without photos and videos: they are not needed for statistics and make the file hundreds of times larger.' },
       { q: 'How are the numbers counted?', a: 'Forwarded messages count as messages but not as the sender’s words. A conversation ends after six hours of silence, and whoever writes next “started” the new one. Reply time is a median: half of the replies come faster.' },
@@ -146,6 +147,7 @@ export default {
   },
 
   picker: {
+    back: 'Back to chats',
     title: 'This file holds several chats',
     sub: 'Pick the one to look at',
   },

@@ -49,12 +49,48 @@ async function check(locale, width, tg) {
   assert.doesNotMatch(await el('.clip-card').innerText(),privateData);
   assert.equal(await el('#paste-text').count(),0);
   assert.doesNotMatch(await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage,window.events,history.state,location.href])),privateData);
+  if (width <= 760) {
+    await el('#clip-jump').click();
+    assert.equal(await page.evaluate(()=>document.activeElement.matches('.clip-card h2')),true);
+  }
   await fits();
   const [download] = await Promise.all([page.waitForEvent('download'), el('#clip-save').click()]);
   const data = await readFile(await download.path());
   assert.equal(data.readUInt32BE(16),1080);
   assert.equal(data.readUInt32BE(20),1350);
   assert.equal(download.suggestedFilename(),'chatograph-excerpt.png');
+  // Additions stay in this report and can be removed without the transcript.
+  await el('#clip-add').click();
+  await el('#paste-text').fill('  ' + sample + '\n');
+  await el('#paste-run').click();
+  await el('.clip-error').waitFor();
+  assert.match(await el('.clip-error').innerText(),/уже учтён|Already counted/);
+  assert.equal(await el('#paste-text').inputValue(),'');
+  assert.deepEqual(await el('.clip-totals strong').allTextContents(),['4','2','2','1']);
+  await el('#paste-text').fill('bananas 😍!');
+  await el('#paste-run').click();
+  await el('.clip-parts summary').waitFor();
+  await el('#clip-save:enabled').waitFor();
+  assert.deepEqual(await el('.clip-totals strong').allTextContents(),['5','3','2','1']);
+  assert.match(await el('.clip-data').innerText(),/фрагменты с именами|excerpts with names/);
+  await el('.top-actions button').click();
+  assert.match(await el('.clip-parts summary').innerText(),/^2/);
+  await el('.top-actions button').click();
+  await el('.clip-parts summary').click();
+  assert.equal(await el('.clip-parts li').count(),2);
+  assert.doesNotMatch(await el('.clip-parts').innerText(),privateData);
+  assert.doesNotMatch(await el('.clip-card').innerText(),privateData);
+  assert.doesNotMatch(await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage,window.events,history.state,location.href])),privateData);
+  await fits();
+  await el('.clip-parts li button').last().click();
+  assert.deepEqual(await el('.clip-totals strong').allTextContents(),['4','2','2','1']);
+  assert.equal(await el('.clip-parts').count(),0);
+  await paste('SecretBody clipboard text');
+  await el('#paste-text').waitFor();
+  if (tg) await page.evaluate(()=>Telegram.WebView.receiveEvent('back_button_pressed',{}));
+  else await page.keyboard.press('Escape');
+  await el('#clip-add').waitFor();
+  assert.equal(await el('#paste-text').count(),0);
   if (tg) await page.evaluate(()=>Telegram.WebView.receiveEvent('back_button_pressed',{}));
   else await page.goBack();
   await el('#paste-text').waitFor();
@@ -69,6 +105,14 @@ async function check(locale, width, tg) {
   await el('#paste-run').click();
   await el('.clip-intro').waitFor();
   assert.match(await el('.clip-intro p').innerText(),/2026/);
+  await el('#clip-add').click();
+  await el('#paste-text').fill('Ben, [Dec 26, 2026 at 14:05]\nHi!\n\nAnn, [Dec 26, 2026 at 14:06]\nDrinks?');
+  await el('#paste-run').click();
+  await el('.clip-warning').waitFor();
+  assert.equal(await el('.clip-parts li:visible').count(),2);
+  await el('.clip-parts li button').first().click();
+  assert.equal(await el('.clip-warning').count(),0);
+  assert.deepEqual(await el('.clip-totals strong').allTextContents(),['2','0','0','1']);
   await el('#clip-again').click();
   await el('#paste-text').fill('<img src="https://invalid.invalid" onerror="alert(1)"> Just text 👋');
   await el('#paste-run').click();
@@ -84,6 +128,10 @@ async function check(locale, width, tg) {
     await el('#chat-folder').setInputFiles(dir);
     await el('.kpi-hero b').waitFor();
     assert.equal(await el('.kpi-hero b').innerText(),'24');
+    await el('.bar .logo').click();
+    await el('#chat-folder').setInputFiles(join(dir,'full'));
+    await el('#picker-search').waitFor();
+    assert.deepEqual(await el('.picker button span').allTextContents().then(list => list.map(parseFloat)), [23, 16]);
   }
   assert.deepEqual(problems,[]);
   await ctx.close();
@@ -95,6 +143,14 @@ try {
   for(const p of pages) await writeFile(join(dir,p.name),p.text);
   await mkdir(join(dir,'files'));
   await writeFile(join(dir,'files','messages.html'),pages[0].text);
+  for (const [i,n] of [23,16].entries()) {
+    const subdir = join(dir,'full','chats','chat_0'+(i+1));
+    await mkdir(join(subdir,'files'),{recursive:true});
+    for (const p of toTelegramHtmlPages({...demo,messages:demo.messages.slice(i*40,i*40+n)},10)) {
+      await writeFile(join(subdir,p.name),p.text);
+    }
+    await writeFile(join(subdir,'files','messages.html'),pages[0].text);
+  }
   await check('ru-RU',360,true);
   await check('en-US',320,true);
   await check('ru-RU',390,false);
